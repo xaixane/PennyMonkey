@@ -366,6 +366,7 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
   /* Wallet and Profile are phone-only tabs; on desktop the full list is a sheet and settings is the rail button */
   #t-wallet, #t-profile { display: none; }
   .mhead, .stats-seg { display: none; }
+  #t-momentum { grid-area: mom; }
   #t-spent { grid-area: spent; } #t-trend { grid-area: trend; }
   #t-tx { grid-area: tx; } #t-donut { grid-area: donut; } #t-budget { grid-area: bud; }
 
@@ -376,8 +377,8 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 
 /* 768–1279: Spent + Trend, then Recent activity full width, then Where it went + Budgets. The page scrolls. */
 @media (min-width: 768px) and (max-width: 1279px) {
-  .views { min-height: 1120px; grid-template-rows: minmax(340px, 1fr) minmax(340px, 1fr) minmax(380px, 1fr);
-    grid-template-areas: 'spent spent spent spent spent spent trend trend trend trend trend trend' 'tx tx tx tx tx tx tx tx tx tx tx tx' 'donut donut donut donut donut donut bud bud bud bud bud bud'; }
+  .views { min-height: 1120px; grid-template-rows: auto minmax(340px, 1fr) minmax(340px, 1fr) minmax(380px, 1fr);
+    grid-template-areas: 'mom mom mom mom mom mom mom mom mom mom mom mom' 'spent spent spent spent spent spent trend trend trend trend trend trend' 'tx tx tx tx tx tx tx tx tx tx tx tx' 'donut donut donut donut donut donut bud bud bud bud bud bud'; }
   .donut-box { flex-direction: column; align-items: stretch; gap: 12px; }
   .donut-wrap { flex: 1 1 auto; min-height: 120px; }
   .legend { flex: none; }
@@ -386,8 +387,8 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 
 /* ≥1280: three columns that fit the viewport without scrolling */
 @media (min-width: 1280px) {
-  .views { min-height: 460px; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'spent spent spent spent trend trend trend trend trend trend trend trend' 'tx tx tx tx donut donut donut donut bud bud bud bud'; }
+  .views { min-height: 460px; grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'mom mom mom mom mom mom mom mom mom mom mom mom' 'spent spent spent spent trend trend trend trend trend trend trend trend' 'tx tx tx tx donut donut donut donut bud bud bud bud'; }
 }
 
 /* ---------- shorter windows: compact instead of scrolling ---------- */
