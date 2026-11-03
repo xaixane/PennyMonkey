@@ -72,8 +72,24 @@ function fillSettings(c, close) {
         haptics.success(); await loadDemo(); close?.();
       }
     } else if (e.target.closest('[data-demo-year]')) {
-      if (await confirmSheet({ title: 'Replace all expenses?', text: 'Everything you have added is removed and replaced with a full year of consistent activity (January 1 of this year through today), with streaks, XP, and badges earned to match.', confirmLabel: 'Replace' })) {
-        haptics.success(); await seedConsistentYear(); close?.();
+      const btn = e.target.closest('[data-demo-year]');
+      if (btn.disabled) return; // guard against a double-click starting a second, racing run
+      if (await confirmSheet({ title: 'Replace all expenses?', text: 'Everything you have added is removed and replaced with a full year of consistent activity (January 1 of this year through today), with streaks, XP, and badges earned to match. This takes about two minutes — stay on this tab until it finishes.', confirmLabel: 'Replace' })) {
+        btn.disabled = true;
+        const originalLabel = btn.textContent;
+        btn.textContent = 'Seeding… this takes about 2 minutes';
+        try {
+          const result = await seedConsistentYear();
+          haptics.success();
+          say(`Done: ${result.expenseCount} expenses, ${result.unlockedBadges.length} badges newly unlocked.`);
+        } catch (err) {
+          console.error('seedConsistentYear failed', err);
+          haptics.error();
+          say(`Seeding failed: ${err.message || err}. Open the browser console (F12) for the full error.`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = originalLabel;
+        }
       }
     } else if (e.target.closest('[data-clear]')) {
       if (await confirmSheet({ title: 'Delete all expenses?', text: 'This removes every expense and can’t be undone.', confirmLabel: 'Delete all' })) {
