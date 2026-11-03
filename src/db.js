@@ -47,7 +47,8 @@ async function flush() {
   queue = [];
   try {
     const db = await open();
-    const tx = db.transaction(STORES, 'readwrite');
+    const stores = [...new Set(ops.map(([, store]) => store))];
+    const tx = db.transaction(stores, 'readwrite');
     for (const [kind, store, val] of ops) {
       const os = tx.objectStore(store);
       kind === 'put' ? os.put(val) : os.delete(val);
