@@ -23,7 +23,7 @@ export function mountShell({ onActivity, onBudgets }) {
   $('topbar').innerHTML = `
     ${filterBtnHTML()}
     <button class="btn-add" data-act="add">${ui('plus', 16)}<span>Add expense</span></button>
-    <button class="avatar" aria-label="Profile">${ui('user', 20)}</button>`;
+    <button class="avatar" data-settings-open aria-label="Profile">${ui('user', 20)}</button>`;
 
   $('titlebar').innerHTML = `
     <div class="mhead">

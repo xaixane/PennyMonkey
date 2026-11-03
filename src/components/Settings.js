@@ -40,11 +40,19 @@ function fillSettings(c, close) {
       <button class="btn ghost" data-demo-year>Replace with a consistent year (Jan–now)</button>
       <button class="btn ghost" data-clear>Delete all expenses</button>
     </div>
+    <div class="achv-mount"></div>
     <p class="hint">About</p>
     <div class="about-block">
       <p class="muted">PennyMonkey v${__APP_VERSION__}</p>
       <p class="muted">Your data stays on this device — nothing is sent to a server.</p>
     </div>`;
+
+  // Desktop never shows the #t-profile tile (phone-only), so this is the only place a
+  // desktop user ever sees achievements — rendered async, on its own, so a gamification
+  // failure never blocks the theme/data controls above, which are already on screen.
+  renderAchievements()
+    .then((html) => { c.querySelector('.achv-mount').innerHTML = html; })
+    .catch((err) => console.error('achievements render failed', err));
 
   const status = c.querySelector('.import-status');
   const say = (text) => { status.textContent = text; status.hidden = false; setTimeout(() => { status.hidden = true; }, 4000); };
