@@ -6,6 +6,7 @@ import { filterBtnHTML } from './Filters.js';
 import { autoFit } from '../utils/fit.js';
 import { openSheet } from './BottomSheet.js';
 import { rankColor } from '../utils/theme.js';
+import { renderStatsSnapshot } from './StatsSnapshot.js';
 
 
 export function mountInsights({ donutEl, trendEl, budgetEl }) {
@@ -22,7 +23,8 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
     <div class="trend-wrap"><canvas class="trend"></canvas></div>`;
   budgetEl.innerHTML = `
     <div class="tile-head"><div class="th"><span class="caps">Budgets</span></div></div>
-    <div class="fit blist"></div>`;
+    <div class="fit blist"></div>
+    <div class="gamification-snapshot"></div>`;
 
   const donut = donutEl.querySelector('.donut'), trend = trendEl.querySelector('.trend');
   const legend = donutEl.querySelector('.legend'), blist = budgetEl.querySelector('.blist');
@@ -177,6 +179,7 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
     refit();
 
     pushDonut(); pushBars();
+    renderStatsSnapshot(budgetEl.querySelector('.gamification-snapshot'), state.month);
   }
 
   function growBars() {

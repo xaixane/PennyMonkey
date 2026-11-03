@@ -494,3 +494,7 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 .momentum-body { display: flex; flex-direction: column; gap: 6px; }
 .momentum-total { font-size: var(--fs-head); font-weight: 700; letter-spacing: var(--ls-base); }
 .momentum-streaks, .momentum-active { font-size: var(--fs-sub); }
+
+/* Budgets tile: a recorded-data snapshot (comparison, savings rate, missions)
+   appended below the budget rows. Reuses .hint/.muted; no new design system. */
+.gamification-snapshot { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--edge); font-size: var(--fs-sub); }
