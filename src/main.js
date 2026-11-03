@@ -11,6 +11,7 @@ import { mountShell } from './components/Shell.js';
 import { mountTransactions, mountWallet, openActivity } from './components/TransactionList.js';
 import { mountInsights } from './components/Analytics.js';
 import { openSettings, mountProfile } from './components/Settings.js';
+import { mountMomentum } from './components/MomentumCard.js';
 import { loadDemo, addNovemberTestEntries } from './demo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +22,7 @@ let current = ADD; // mobile lands on Add expense; desktop ignores this (every t
 
 mountFilters();
 mountAdd($('t-add'));
+mountMomentum($('t-momentum'));
 mountKpi($('t-spent'));
 mountTransactions($('t-tx'));
 mountWallet($('t-wallet'));

@@ -489,3 +489,8 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 .achv-badge.locked { opacity: 0.55; }
 .achv-badge-name { font-weight: 600; }
 .achv-badge-desc { font-size: var(--fs-sub); }
+
+/* Home tab: momentum card. Reuses .tile/.tile-head/.caps/.muted; no new design system. */
+.momentum-body { display: flex; flex-direction: column; gap: 6px; }
+.momentum-total { font-size: var(--fs-head); font-weight: 700; letter-spacing: var(--ls-base); }
+.momentum-streaks, .momentum-active { font-size: var(--fs-sub); }
