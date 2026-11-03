@@ -1,12 +1,28 @@
 // Thin promise wrapper over IndexedDB with a debounced write queue.
 const DB_NAME = 'spendly';
+const DB_VERSION = 2;
 const STORES = ['expenses', 'categories'];
+// Gamification state lives in the same database, in its own stores (see
+// src/gamification/store.js). The list lives here so this module owns the schema.
+export const GAMIFICATION_STORES = [
+  'user_goals',
+  'missions',
+  'achievements',
+  'user_achievements',
+  'gamification_events',
+  'streaks',
+  'gamification_settings',
+];
+const ALL_STORES = [...STORES, ...GAMIFICATION_STORES];
 let dbp;
 
-function open() {
+export function open() {
   return (dbp ||= new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => STORES.forEach((s) => req.result.createObjectStore(s, { keyPath: 'id' }));
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    // Additive migration: create only what is missing, so v1 data survives the upgrade.
+    req.onupgradeneeded = () => ALL_STORES.forEach((s) => {
+      if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s, { keyPath: 'id' });
+    });
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   }));
