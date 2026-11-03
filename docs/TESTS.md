@@ -100,3 +100,83 @@ Must cover:
 **Security check:** N/A — local-only, no external input.
 
 **Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G5] Achievement badges
+
+**Goal:** deterministic, idempotent badge unlocking across the 5 families in spec §5
+(Consistency, Savings, Spending discipline, Financial intelligence, Mastery). Reads
+G1/G3/G4's stores; writes unlocked badges to G1's `user_achievements` store.
+
+**Automated check:** `npx vitest run test/gamification-achievements.test.js` — expect exit 0.
+Must cover:
+1. Each badge definition is data (id, name, description, family, unlock condition as a
+   pure predicate function, no hardcoded per-badge if/else chain) — a table, not branching.
+2. Unlocking a badge writes exactly one `user_achievements` row with an unlock timestamp;
+   re-evaluating the same condition after it's already unlocked does not create a second
+   row or re-timestamp it (idempotent — check by badge id, not by re-running the evaluator
+   repeatedly and hoping it's a no-op).
+3. At least one badge per family is actually testable end-to-end against real data (seed
+   expenses/XP/streaks, run the evaluator, assert the specific badge unlocks) — not just a
+   schema test.
+4. A locked badge's state is queryable (so the UI can show it as a discoverable goal, not
+   absent) — `allBadges()` or equivalent returns every badge with unlocked:boolean +
+   unlockedAt, never silently omitting locked ones.
+
+**Security check:** N/A — local-only.
+
+**Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G6] Money Missions
+
+**Goal:** mission lifecycle (available/active/completed/paused/expired/abandoned) per
+spec §6, personalized targets, partial-period-aware progress. Reads G1 (missions store),
+G2 (analytics for baselines/comparisons).
+
+**Automated check:** `npx vitest run test/gamification-missions.test.js` — expect exit 0.
+Must cover:
+1. A mission has title, category, measurable target, start/end date, baseline (where
+   comparison is needed), progress calculation, completion condition, status. Status
+   transitions (start -> active, complete, pause, resume, expire, abandon) are explicit
+   functions, not ad-hoc field writes.
+2. Progress calculation for at least one spending-reduction mission uses G2's
+   `comparablePeriod` (not a naive raw diff) so a partial-period baseline doesn't silently
+   mislead — spec hard rule: "a spending reduction is not automatically a saving."
+3. Completing a mission is idempotent: completing twice (re-render, race) does not award a
+   duplicate completion reward (ties into G3's XP ledger via a stable event id derived
+   from the mission id, not a fresh random one each call).
+4. Pausing/abandoning a mission never deletes it or its history — status changes, data
+   persists (spec: "let users edit, pause, or abandon a mission without punishment").
+
+**Security check:** N/A — local-only.
+
+**Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G7] Financial Momentum score
+
+**Goal:** the 4-dimension weighted score from spec §8 (Savings momentum 35%, Spending
+discipline 30%, Financial consistency 20%, Financial awareness 15%), weights configurable,
+components shown individually — never a single opaque number. Reads G2 (analytics), G4
+(streaks for the consistency dimension).
+
+**Automated check:** `npx vitest run test/gamification-momentum.test.js` — expect exit 0.
+Must cover:
+1. `momentumScore(month)` returns the 4 named components individually (not just a total) —
+   savingsMomentum, spendingDiscipline, consistency, awareness — plus the weighted total.
+2. Weights are a named, exported, overridable constant/table (spec: "must be
+   configurable"), not inlined multipliers at the call site.
+3. Insufficient data (e.g. no income this month) degrades to an explicit
+   "not enough data" status per component rather than a misleading number (spec §8 data
+   quality rule — ties to G2's `savingsRate` insufficient-data tag).
+4. High income alone does not raise the score — a test with high income but no
+   savings/budget/review activity does NOT score high on savingsMomentum (spec §8 hard
+   rule: "do not reward high income by itself").
+
+**Security check:** N/A — local-only.
+
+**Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
