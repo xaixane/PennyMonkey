@@ -1,6 +1,7 @@
 import * as db from './db.js';
 import { currentMonth, shiftMonth, inMonth } from './utils/format.js';
 import { hasIcon } from './utils/icons.js';
+import { enqueue } from './sync.js';
 
 const DEFAULTS = [
   ['Food', 'food', '#ff8a3d'],
@@ -101,6 +102,7 @@ export function addExpense({ amount, type, categoryId, note, date }) {
   state.expenses.push(e);
   state.expenses.sort((a, b) => b.date - a.date);
   db.put('expenses', e);
+  enqueue('put', 'expenses', e.id, e);
   // A narrowing filter otherwise hides a just-added expense outright — looks like it never saved.
   if (!passFilter(e)) { state.filter.type = 'all'; state.filter.cats = null; }
   emit('expenses');
@@ -112,6 +114,7 @@ export function deleteExpense(id) {
   if (i < 0) return;
   state.expenses.splice(i, 1);
   db.remove('expenses', id);
+  enqueue('delete', 'expenses', id, null);
   emit('expenses');
 }
 
@@ -120,6 +123,7 @@ export function addCategory({ name, icon, color }) {
   const c = { id: crypto.randomUUID(), name, icon, color: color && !GREYS.has(color) ? color : PALETTE[n % PALETTE.length], budget: null, order: n };
   state.categories.push(c);
   db.put('categories', c);
+  enqueue('put', 'categories', c.id, c);
   emit('categories');
   return c;
 }
@@ -129,7 +133,27 @@ export function setBudget(id, budget) {
   if (!c) return;
   c.budget = budget;
   db.put('categories', c);
+  enqueue('put', 'categories', c.id, c);
   emit('categories');
+}
+
+// Merge one record pulled from the backend (sync.js) into local state - additive by
+// id, same idea as importData()'s merge, but this one also overwrites an existing
+// local row since the backend copy just won the last-write-wins comparison server-side.
+// `payload === null` means the record was deleted on another device.
+export function applyRemoteRecord(store, id, payload) {
+  if (store === 'expenses') {
+    const i = state.expenses.findIndex((e) => e.id === id);
+    if (payload === null) { if (i >= 0) { state.expenses.splice(i, 1); db.remove('expenses', id); } }
+    else { const row = { ...payload, id }; i >= 0 ? (state.expenses[i] = row) : state.expenses.push(row); db.put('expenses', row); }
+    state.expenses.sort((a, b) => b.date - a.date);
+    emit('expenses');
+  } else if (store === 'categories') {
+    const i = state.categories.findIndex((c) => c.id === id);
+    if (payload === null) { if (i >= 0) { state.categories.splice(i, 1); db.remove('categories', id); } }
+    else { const row = { ...payload, id }; i >= 0 ? (state.categories[i] = row) : state.categories.push(row); db.put('categories', row); }
+    emit('categories');
+  }
 }
 
 // Swap every expense for `list` (and optionally set budgets by category name, in rupees).

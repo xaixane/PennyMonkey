@@ -5,6 +5,7 @@
 // supply that id, so putting the same event id twice replaces one row instead of
 // appending a duplicate. XP/streak/badge logic builds its idempotency on that.
 import { open, GAMIFICATION_STORES } from '../db.js';
+import { enqueue as enqueueSync } from '../sync.js';
 
 const WRITE_DELAY_MS = 300;
 const PUT = 'put';
@@ -104,13 +105,25 @@ export async function getAll(store) {
 export function put(store, val) {
   assertStore(store);
   assertKey(store, val?.id);
+  enqueueSync('put', store, val.id, val);
   return enqueue(PUT, store, val);
 }
 
 export function remove(store, id) {
   assertStore(store);
   assertKey(store, id);
+  enqueueSync('delete', store, id, null);
   return enqueue(DELETE, store, id);
+}
+
+// Merge one record pulled from the backend into a gamification store - same
+// last-write-wins overwrite-by-id as store.js's applyRemoteRecord. `payload === null`
+// means it was deleted on another device. Writes locally only (bypasses the public
+// put/remove above) so an incoming pull doesn't re-enqueue itself back into the outbox.
+export async function applyRemoteGamificationRecord(store, id, payload) {
+  if (!STORE_NAMES.has(store)) return; // backend may carry stores this build doesn't know
+  if (payload === null) { assertKey(store, id); await enqueue(DELETE, store, id); }
+  else { const val = { ...payload, id }; assertKey(store, val.id); await enqueue(PUT, store, val); }
 }
 
 // Empty a store. Pending writes are flushed first so they can't reappear afterwards.
