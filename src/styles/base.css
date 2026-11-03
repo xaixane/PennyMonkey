@@ -352,56 +352,61 @@ html[data-theme='glow'] .ico.top { border-color: transparent; }
    Translucent panes with a strong background blur, a thin light border and a soft drop shadow, floating over a colourful gradient
    wallpaper (--page-bg). Without something colourful behind them the panes would just look like grey boxes. */
 html[data-theme='frosted'] {
-  --bg: #0a0b1c; --frame: #0a0b1c; --rail: transparent;
+  --bg: #0b1020; --frame: #0b1020; --rail: transparent;
+  /* deep navy with soft, desaturated blue-indigo blooms — a calm wallpaper, not a rainbow */
   --page-bg:
-    radial-gradient(circle 46vmax at 10% 6%, rgba(255, 112, 64, 0.9), transparent 62%),
-    radial-gradient(circle 50vmax at 96% 18%, rgba(150, 72, 255, 0.9), transparent 62%),
-    radial-gradient(circle 52vmax at 4% 76%, rgba(24, 120, 255, 0.9), transparent 62%),
-    radial-gradient(circle 44vmax at 90% 96%, rgba(255, 62, 154, 0.8), transparent 62%),
-    radial-gradient(circle 34vmax at 52% 56%, rgba(32, 204, 192, 0.5), transparent 66%),
-    linear-gradient(180deg, #140b2e 0%, #0b1032 100%);
-  --card: rgba(16, 18, 44, 0.5); --card2: rgba(255, 255, 255, 0.12); --track: rgba(255, 255, 255, 0.16);
-  --text: #ffffff; --text2: rgba(255, 255, 255, 0.82); --text3: rgba(255, 255, 255, 0.62);
-  --line: rgba(255, 255, 255, 0.14); --hover: rgba(255, 255, 255, 0.1);
-  --accent: #3d9bff; --on-accent: #ffffff;
-  --brand: #8fd0ff; --link: #8fd0ff; --brand-tint: rgba(61, 155, 255, 0.24); --on-tint: #b3deff;
-  --sel: #2f8cff; --on-sel: #ffffff; --bar-ok: #3ddc97;
-  --debit: #ff6b5e; --danger-text: #ff9a90; --on-debit: #0a0a0a;
-  --success: #3ddc97; --success-text: #6ff0b8; --on-success: #04140a;
-  --warn: #ffb340; --warn-text: #ffd089;
-  --c1: #4a9cff; --c2: #3ddc97; --c-hover: #8af0c4; --c-ghost: rgba(255, 255, 255, 0.3); --c-avg: rgba(255, 255, 255, 0.55);
-  --spark: #8fd0ff; --spark-fill: #3d9bff; --spark-a: 0.36; --spark-prev: rgba(255, 255, 255, 0.55);
-  --rank-1: #4a9cff; --rank-2: #3ddc97; --rank-3: #b08cff; --rank-4: #ff9ad0; --rank-5: rgba(255, 255, 255, 0.4);
+    radial-gradient(circle 52vmax at 72% 6%, rgba(126, 118, 196, 0.34), transparent 60%),
+    radial-gradient(circle 56vmax at 14% 26%, rgba(58, 92, 168, 0.30), transparent 62%),
+    radial-gradient(circle 48vmax at 94% 82%, rgba(74, 86, 158, 0.26), transparent 60%),
+    radial-gradient(circle 42vmax at 36% 98%, rgba(40, 72, 134, 0.24), transparent 62%),
+    linear-gradient(160deg, #0b1020 0%, #121a2e 55%, #0d1322 100%);
+  --card: rgba(14, 19, 38, 0.55); --card2: rgba(255, 255, 255, 0.1); --track: rgba(255, 255, 255, 0.14);
+  --text: #ffffff; --text2: rgba(255, 255, 255, 0.74); --text3: rgba(255, 255, 255, 0.52);
+  --line: rgba(255, 255, 255, 0.1); --hover: rgba(255, 255, 255, 0.07);
+  /* ONE lime accent (buttons, active pills, progress, the key chart mark); white carries figures */
+  --accent: #bdf23c; --on-accent: #10200a;
+  --brand: #ffffff; --link: #c3f24e; --brand-tint: rgba(255, 255, 255, 0.08); --on-tint: rgba(255, 255, 255, 0.82);
+  --sel: #bdf23c; --on-sel: #10200a; --bar-ok: #bdf23c;
+  /* overspend reads in salmon-pink, not red */
+  --debit: #f56a93; --danger-text: #ff8caf; --on-debit: #10040a;
+  --success: #bdf23c; --success-text: #bdf23c; --on-success: #10200a;
+  /* "near" / almost-spent is a quiet light grey, not amber */
+  --warn: #c3c9d6; --warn-text: #c3c9d6;
+  --c1: rgba(255, 255, 255, 0.52); --c2: #bdf23c; --c-hover: #d2f873; --c-ghost: rgba(255, 255, 255, 0.26); --c-avg: rgba(255, 255, 255, 0.5);
+  --spark: #bdf23c; --spark-fill: #bdf23c; --spark-a: 0.3; --spark-prev: rgba(255, 255, 255, 0.5);
+  --rank-1: #bdf23c; --rank-2: rgba(255, 255, 255, 0.85); --rank-3: rgba(255, 255, 255, 0.6); --rank-4: rgba(255, 255, 255, 0.4); --rank-5: rgba(255, 255, 255, 0.26);
   --hero-num: #ffffff; --hero-num-bg: transparent; --hero-num-pad: 0;
-  --tile-top: rgba(255, 255, 255, 0.12); --tile-bot: rgba(255, 255, 255, 0.04); --tile-hi: rgba(255, 255, 255, 0.4); --tile-lo: rgba(255, 255, 255, 0.06);
+  --tile-top: rgba(255, 255, 255, 0.1); --tile-bot: rgba(255, 255, 255, 0.03); --tile-hi: rgba(255, 255, 255, 0.28); --tile-lo: rgba(255, 255, 255, 0.04);
   --tile-sh1: rgba(0, 0, 0, 0.3); --tile-sh2: rgba(0, 0, 0, 0.45);
-  --ico-top: rgba(255, 255, 255, 0.3); --ico-bot: rgba(255, 255, 255, 0.1); --ico-hi: rgba(255, 255, 255, 0.5); --ico-lo: rgba(0, 0, 0, 0.25); --ico-sh: rgba(0, 0, 0, 0.4);
-  --edge: rgba(255, 255, 255, 0.24); --edge-hi: rgba(255, 255, 255, 0.45);
-  --key: rgba(255, 255, 255, 0.12); --key-active: rgba(255, 255, 255, 0.26); --key-hover: rgba(255, 255, 255, 0.18);
+  --ico-top: rgba(255, 255, 255, 0.16); --ico-bot: rgba(255, 255, 255, 0.06); --ico-hi: rgba(255, 255, 255, 0.28); --ico-lo: rgba(0, 0, 0, 0.25); --ico-sh: rgba(0, 0, 0, 0.35);
+  --edge: rgba(255, 255, 255, 0.1); --edge-hi: rgba(255, 255, 255, 0.22);
+  --key: rgba(255, 255, 255, 0.1); --key-active: rgba(255, 255, 255, 0.22); --key-hover: rgba(255, 255, 255, 0.15);
   --shadow: rgba(0, 0, 0, 0.55);
-  --tip-bg: rgba(20, 22, 52, 0.88); --tip: #ffffff; --tip2: rgba(255, 255, 255, 0.7); --tip-edge: rgba(255, 255, 255, 0.24);
+  --tip-bg: rgba(22, 28, 50, 0.92); --tip: #ffffff; --tip2: rgba(255, 255, 255, 0.68); --tip-edge: rgba(255, 255, 255, 0.16);
   --accent-grad: var(--accent);
   --accent-raised: 0 6px 18px -6px var(--btn-glow);
-  --accent-pressed: inset 0 2px 6px rgba(0, 20, 70, 0.45);
-  --btn-glow: rgba(61, 155, 255, 0.6);
+  --accent-pressed: inset 0 2px 6px rgba(20, 40, 0, 0.4);
+  --btn-glow: rgba(189, 242, 60, 0.45);
 
-  --g-blur: blur(22px) saturate(1.4);
-  --g-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
-  --g-sheet-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.08)), rgba(16, 18, 46, 0.55);
-  --g-face: 0 8px 32px rgba(0, 0, 0, 0.35);
+  --g-blur: blur(24px) saturate(1.3);
+  --g-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.03)), rgba(14, 19, 38, 0.52);
+  --g-sheet-fill: linear-gradient(135deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04)), rgba(16, 20, 40, 0.75);
+  --g-face: 0 10px 34px rgba(0, 0, 0, 0.4);
   --g-edge: inset 0 0 0 0 transparent;
-  --g-bead-bg: rgba(255, 255, 255, 0.14);
-  --g-bead-edge: 0 2px 8px rgba(0, 0, 0, 0.2);
-  --g-well-bg: rgba(6, 8, 30, 0.34); --g-well-edge: inset 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-  --g-focus-ring: rgba(61, 155, 255, 0.4);
-  --g-label-bg: rgba(24, 26, 62, 0.8);
-  --g-scrim: rgba(4, 6, 24, 0.5);
-  --g-thumb: linear-gradient(180deg, #ffffff, rgba(238, 244, 255, 0.85)); --g-thumb-ink: #0b1030;
+  --g-bead-bg: rgba(255, 255, 255, 0.08);
+  --g-bead-edge: 0 2px 8px rgba(0, 0, 0, 0.22);
+  --g-well-bg: rgba(0, 0, 0, 0.25); --g-well-edge: inset 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  --g-focus-ring: rgba(189, 242, 60, 0.35);
+  --g-label-bg: rgba(20, 26, 48, 0.85);
+  --g-scrim: rgba(4, 6, 20, 0.55);
+  --g-thumb: linear-gradient(180deg, #ffffff, rgba(238, 244, 255, 0.85)); --g-thumb-ink: #10200a;
   --g-thumb-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 #fff;
   --g-track-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
-  --g-sel-card: rgba(255, 255, 255, 0.18);
+  --g-sel-card: rgba(255, 255, 255, 0.14);
   color-scheme: dark;
 }
+/* the insight highlight ("14% less") and the Saved figure take the lime link colour, not white */
+html[data-theme='frosted'] .insight .hl { color: var(--link); }
 
 html[data-theme='frostedlight'] {
   --bg: #efe9fb; --frame: #efe9fb; --rail: transparent;
@@ -460,7 +465,7 @@ html:is([data-theme='frosted'], [data-theme='frostedlight']) :is(.tile, #tabbar,
 html:is([data-theme='frosted'], [data-theme='frostedlight']) .sheet { background: var(--g-sheet-fill); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); border-radius: 28px 28px 0 0; border: 1px solid var(--edge); border-bottom: 0; box-shadow: var(--g-face); }
 @media (hover: hover) { html:is([data-theme='frosted'], [data-theme='frostedlight']) .tile:not(#t-add):hover { border-color: var(--edge-hi); } }
 html:is([data-theme='frosted'], [data-theme='frostedlight']) :is(.backdrop, #scrim) { background: var(--g-scrim); }
-html:is([data-theme='frosted'], [data-theme='frostedlight']) .sheet-list .day-label { background: var(--g-label-bg); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-radius: 8px; }
+html:is([data-theme='frosted'], [data-theme='frostedlight']) .sheet-list .day-label { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; }
 html:is([data-theme='frosted'], [data-theme='frostedlight']) .row-fg { background: transparent; }
 html:is([data-theme='frosted'], [data-theme='frostedlight']) .arow:hover { background: var(--hover); }
 html:is([data-theme='frosted'], [data-theme='frostedlight']) .chart-tip { -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
@@ -641,23 +646,26 @@ h1, h2, h3, b { font-weight: 600; }
 @media (max-width: 767px) {
   #main { display: flex; flex-direction: column; height: 100%; min-width: 0; }
   /* the greeting sits above the sliding panes, so it stays put while the tabs change */
-  #titlebar { display: flex; flex-direction: column; gap: 2px; flex: none; min-width: 0; padding: calc(var(--sat) + 14px) calc(var(--side) + 4px) 2px; }
+  /* the header (logo/search/+) and greeting live on the Home tab only */
+  #titlebar { display: none; flex-direction: column; gap: 2px; flex: none; min-width: 0; padding: calc(var(--sat) + 14px) calc(var(--side) + 4px) 2px; }
+  body.home #titlebar { display: flex; }
   #titlebar .tdate { font-size: var(--fs-pill); line-height: 1.3; color: var(--text3); }
   #titlebar .greet { font-size: 28px; font-weight: 600; letter-spacing: var(--ls-lg); line-height: 1.15; color: var(--text); }
   #titlebar .insight { font-size: var(--fs-sub); line-height: 1.35; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #titlebar .insight .hl { color: var(--brand); font-weight: 600; }
 }
 .views { display: flex; width: 100%; height: 100%; flex: 1 1 0; min-height: 0; will-change: transform; transition: transform 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+/* each tab fills the viewport — never scrolls. Tiles share the height; what can't fit shows "+N more". */
 .pane { flex: 0 0 100%; height: 100%; min-width: 0; overflow: hidden; display: grid; gap: var(--gap); align-content: stretch; padding: var(--gap) var(--side) calc(var(--tab-h) + var(--sab) + var(--gap)); }
 .pane[inert] { pointer-events: none; }
-#pane-add { grid-template-rows: minmax(0, 1fr); }
-#pane-tx { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-#pane-an { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.85fr); }
+#pane-home { grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr); }
+#pane-stats { grid-template-rows: auto minmax(0, 1fr); }
+#pane-wallet, #pane-profile, #pane-add { grid-template-rows: minmax(0, 1fr); }
 
 /* ---------- tiles ---------- */
 .tile { position: relative; display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; overflow: hidden; padding: var(--pad); background: linear-gradient(180deg, var(--tile-top), var(--tile-bot)); border: 1px solid var(--edge); border-radius: var(--r-tile); box-shadow: var(--tile-inset), 0 1px 2px var(--tile-sh1), 0 8px 24px var(--tile-sh2); container-type: inline-size; transition: transform 150ms ease, border-color 150ms ease; }
 @media (hover: hover) { .tile:not(#t-add):hover { transform: translateY(-2px); border-color: var(--edge-hi); } }
-.tile-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-height: 32px; flex: none; min-width: 0; }
+.tile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; flex: none; min-width: 0; }
 .fit { position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .more { align-self: flex-start; margin-top: 8px; padding: 6px 14px; border-radius: 999px; background: var(--card2); color: var(--text2); font-size: var(--fs-pill); line-height: 1.2; transition: color 150ms; }
 .more:hover { color: var(--text); }

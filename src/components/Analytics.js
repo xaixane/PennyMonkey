@@ -10,7 +10,7 @@ import { rankColor } from '../utils/theme.js';
 
 export function mountInsights({ donutEl, trendEl, budgetEl }) {
   donutEl.innerHTML = `
-    <div class="tile-head"><div class="th"><span class="caps">Where it went</span></div>${filterBtnHTML()}</div>
+    <div class="tile-head"><div class="th"><span class="caps">Where it went</span><span class="tsub donut-sub"></span></div>${filterBtnHTML()}</div>
     <div class="donut-box"><div class="donut-wrap"><canvas class="donut"></canvas></div><ul class="legend"></ul></div>`;
   trendEl.innerHTML = `
     <div class="tile-head"><div class="th"><span class="caps">Trend</span><span class="tsub trend-sub"></span></div>
@@ -36,13 +36,16 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
   const pushBars = () => barsC && barsC.set(cols, { ...trendOpts, sel: trendSel, compare, daily: range === 'day' });
   import('./charts.js').then((m) => {
     donutC = m.createDonut(donut, { onSelect: (i) => { haptics.tap(); selected = i === selected ? -1 : i; pushDonut(); } });
-    barsC = m.createBars(trend, { onSelect: (i) => { haptics.tap(); trendSel = i; pushBars(); } });
+    // Tapping a bar re-renders everything: the donut scopes to whatever day/month is now selected.
+    barsC = m.createBars(trend, { onSelect: (i) => { haptics.tap(); trendSel = i; render(); } });
     pushDonut(); pushBars();
   });
 
-  function data() {
+  // Category totals for a given month (optionally narrowed to one day). Always debit-only ("Where it went").
+  function spendData(month, day) {
     const spend = new Map();
-    for (const e of monthExpenses()) if (e.type === 'debit') spend.set(e.categoryId, (spend.get(e.categoryId) || 0) + e.amount);
+    const list = monthExpenses(month).filter((e) => !day || new Date(e.date).getDate() === day);
+    for (const e of list) if (e.type === 'debit') spend.set(e.categoryId, (spend.get(e.categoryId) || 0) + e.amount);
     const rows = state.categories.map((c) => ({ c, v: spend.get(c.id) || 0 })).sort((a, b) => b.v - a.v);
     return { used: rows.filter((r) => r.v > 0), total: rows.reduce((s, r) => s + r.v, 0), spend };
   }
@@ -75,13 +78,13 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
       const cur = tally(monthExpenses(), daysIn(state.month));
       const pm = shiftMonth(state.month, -1), prev = tally(monthExpenses(pm), daysIn(pm)).v;
       return cur.v.map((v, i) => ({ label: String(i + 1), tip: `${monthShort(m)} ${i + 1}`, value: v, count: cur.c[i], text: money(v),
-        ghost: prev[i] || 0, ghostText: prev[i] ? `${monthShort(pm.m)} ${i + 1}: ${money(prev[i])}` : '' }));
+        ghost: prev[i] || 0, ghostText: prev[i] ? `${monthShort(pm.m)} ${i + 1}: ${money(prev[i])}` : '', day: i + 1 }));
     }
     const all = Array.from({ length: 12 }, (_, i) => {
       const mo = shiftMonth(state.month, i - 11);
       const list = monthExpenses(mo).filter((e) => e.type === metric);
       const v = list.reduce((s, e) => s + e.amount, 0);
-      return { label: monthShort(mo.m), tip: `${monthName(mo)} ${mo.y}`, value: v, count: list.length, text: money(v), ghost: 0, ghostText: '' };
+      return { label: monthShort(mo.m), tip: `${monthName(mo)} ${mo.y}`, value: v, count: list.length, text: money(v), ghost: 0, ghostText: '', month: mo };
     });
     const first = all.findIndex((i) => i.value > 0);
     return all.slice(first < 0 ? 6 : Math.min(first, 6)); // drop leading empty months, keep at least six
@@ -139,7 +142,7 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
     c.className = 'sheet-body';
     c.innerHTML = '<h3>Budgets</h3><div class="sheet-list"></div>';
     const list = c.querySelector('.sheet-list');
-    const draw = () => { list.innerHTML = budgetRows(data().spend).join(''); };
+    const draw = () => { list.innerHTML = budgetRows(spendData(state.month).spend).join(''); };
     draw();
     c.addEventListener('click', (e) => { const ed = e.target.closest('[data-edit]'); if (ed) startEdit(ed); });
     const off = subscribe((k) => { if (k.has('expenses') || k.has('categories')) draw(); });
@@ -147,17 +150,7 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
   }
 
   function render() {
-    const d = data();
-    total = d.total;
-    segs = buildSegs(d.used);
-    selected = Math.min(selected, segs.length - 1);
-    renderLegend();
-
-    const rows = budgetRows(d.spend, true);
-    blist.dataset.extra = Math.max(0, rows.length - 6);
-    blist.innerHTML = (rows.length ? rows.slice(0, 6).join('') : '<p class="empty">No spending or budgets yet.</p>') + '<button class="more" data-more></button>';
-    refit();
-
+    // Trend first: its selected bar is the single place of selection that scopes the donut below.
     cols = trendItems();
     if (trendSel < 0 || trendSel >= cols.length) trendSel = defaultSel(cols);
     trendOpts = trendOptions(cols);
@@ -166,6 +159,23 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
     cmp.hidden = range !== 'day';
     cmp.setAttribute('aria-pressed', compare);
     cmp.querySelector('.cmp-l').textContent = `vs ${monthShort(shiftMonth(state.month, -1).m)}`;
+
+    const bar = cols[trendSel];
+    const scopeMonth = (range === 'month' && bar?.month) || state.month;
+    const scopeDay = range === 'day' && bar ? bar.day : null;
+    const d = spendData(scopeMonth, scopeDay);
+    total = d.total;
+    segs = buildSegs(d.used);
+    selected = Math.min(selected, segs.length - 1);
+    renderLegend();
+    donutEl.querySelector('.donut-sub').textContent = bar ? bar.tip : '';
+
+    const md = spendData(state.month); // budgets always compare against the whole month, never a single day
+    const rows = budgetRows(md.spend, true);
+    blist.dataset.extra = Math.max(0, rows.length - 6);
+    blist.innerHTML = (rows.length ? rows.slice(0, 6).join('') : '<p class="empty">No spending or budgets yet.</p>') + '<button class="more" data-more></button>';
+    refit();
+
     pushDonut(); pushBars();
   }
 
@@ -205,6 +215,7 @@ export function mountInsights({ donutEl, trendEl, budgetEl }) {
     input.value = cat.budget ? String(cat.budget / 100) : '';
     btn.parentElement.replaceChildren(input);
     input.focus();
+    input.select(); // the existing budget is pre-filled; select it so typing replaces rather than appends
     let done = false;
     const commit = () => {
       if (done) return;

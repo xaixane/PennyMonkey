@@ -1,5 +1,4 @@
 import * as haptics from '../utils/haptics.js';
-import { ui } from '../utils/icons.js';
 
 const root = () => document.getElementById('sheet-root');
 
@@ -11,12 +10,12 @@ addEventListener('popstate', () => {
   stack[stack.length - 1]?.(true);
 });
 
-// Opens a bottom sheet around `content`. Drag the grip down, tap Back or the backdrop, or use the system back to dismiss.
+// Opens a bottom sheet around `content`. Drag the grip down, tap the backdrop, or use the system back to dismiss.
 export function openSheet(content, { onClose } = {}) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
   wrap.innerHTML = `<div class="backdrop"></div><div class="sheet" role="dialog" aria-modal="true">
-    <div class="sheet-nav"><button class="sheet-back" aria-label="Back">${ui('left', 20, { sw: 2.25 })}<span>Back</span></button><div class="grip"><i></i></div><span class="sheet-nav-gap"></span></div>
+    <div class="sheet-nav"><div class="grip"><i></i></div></div>
     <div class="sheet-scroll"></div></div>`;
   const sheet = wrap.querySelector('.sheet');
   const backdrop = wrap.querySelector('.backdrop');
@@ -39,7 +38,6 @@ export function openSheet(content, { onClose } = {}) {
   };
   try { history.pushState({ sheet: true }, ''); pushed = true; stack.push(close); } catch (_) { /* no history (sandboxed frame) */ }
   backdrop.addEventListener('pointerdown', () => close());
-  wrap.querySelector('.sheet-back').addEventListener('click', () => { haptics.tap(); close(); });
 
   let startY = 0, lastY = 0, lastT = 0, vel = 0, dragging = false, h = 1;
   const grip = sheet.querySelector('.grip');

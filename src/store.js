@@ -21,7 +21,21 @@ export const state = {
   expenses: [], // newest first
   month: currentMonth(),
   dir: 0, // last month-navigation direction, for slide animation
+  filter: { type: 'all', cats: null }, // dashboard filter: type ∈ all|debit|credit; cats = Set of ids or null (all)
 };
+
+// Does an expense pass the active dashboard filter (type + categories)?
+const passFilter = (e) => (state.filter.type === 'all' || e.type === state.filter.type)
+  && (!state.filter.cats || state.filter.cats.has(e.categoryId));
+
+// Is any filter narrowing the view right now?
+export const filterActive = () => state.filter.type !== 'all' || !!(state.filter.cats && state.filter.cats.size > 0);
+
+// Replace the filter (partial merge) and tell everyone the visible set changed.
+export function setFilter(next) {
+  Object.assign(state.filter, next);
+  emit('expenses');
+}
 
 const listeners = new Set();
 let pending = new Set();
@@ -72,11 +86,11 @@ export async function init() {
 }
 
 export const catById = (id) => state.categories.find((c) => c.id === id);
-export const monthExpenses = (month = state.month) => state.expenses.filter((e) => inMonth(e.date, month));
+export const monthExpenses = (month = state.month) => state.expenses.filter((e) => inMonth(e.date, month) && passFilter(e));
 
 export function monthSummary(month = state.month) {
   let debit = 0, credit = 0;
-  for (const e of state.expenses) if (inMonth(e.date, month)) e.type === 'debit' ? (debit += e.amount) : (credit += e.amount);
+  for (const e of state.expenses) if (inMonth(e.date, month) && passFilter(e)) e.type === 'debit' ? (debit += e.amount) : (credit += e.amount);
   return { debit, credit, net: debit - credit };
 }
 
@@ -87,6 +101,8 @@ export function addExpense({ amount, type, categoryId, note, date }) {
   state.expenses.push(e);
   state.expenses.sort((a, b) => b.date - a.date);
   db.put('expenses', e);
+  // A narrowing filter otherwise hides a just-added expense outright — looks like it never saved.
+  if (!passFilter(e)) { state.filter.type = 'all'; state.filter.cats = null; }
   emit('expenses');
   return e;
 }
@@ -132,6 +148,21 @@ export async function clearExpenses() {
   await db.clear('expenses');
   state.expenses = [];
   emit('expenses');
+}
+
+// Merge a backup (from exportData) into what's already here — additive, never destructive, safe to
+// re-import the same file. Existing categories/expenses (by id) are left alone.
+export function importData({ categories = [], expenses = [] } = {}) {
+  let added = 0;
+  for (const c of categories) {
+    if (c?.id && !state.categories.some((x) => x.id === c.id)) { state.categories.push(c); db.put('categories', c); }
+  }
+  for (const e of expenses) {
+    if (e?.id && !state.expenses.some((x) => x.id === e.id)) { state.expenses.push(e); db.put('expenses', e); added++; }
+  }
+  state.expenses.sort((a, b) => b.date - a.date);
+  emit('categories'); emit('expenses');
+  return added;
 }
 
 export function goToMonth(month) {

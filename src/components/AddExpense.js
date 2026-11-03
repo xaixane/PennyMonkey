@@ -9,10 +9,11 @@ import { fitWidth } from '../utils/fit-text.js';
 import { openCalendar } from './Calendar.js';
 
 const CHECK = ui('check', 28, { sw: 3, cls: 'check' });
+// Debit visits all three panels (0,1,2); credit has no category, so it jumps straight from 0 to 2.
 const TITLES = ['Amount', 'Category', 'Note & date'];
 const isDrawer = matchMedia('(min-width: 768px)'); // on desktop this tile is a slide-over drawer
 
-// Three short steps instead of one crowded form: amount → category → note (optional).
+// Three short steps instead of one crowded form: amount → category → note (optional). Credit skips category.
 export function mountAdd(root) {
   root.innerHTML = `
     <div class="tile-head add-head">
@@ -38,7 +39,7 @@ export function mountAdd(root) {
       </div>
 
       <div class="step" data-step="2" hidden>
-        <button class="chip sel cat-sum" aria-label="Change category"></button>
+        <button class="chip sel cat-sum" aria-label="Change category" hidden></button>
         <input class="note" type="text" enterkeyhint="done" autocomplete="off" placeholder="Add a note (optional)" maxlength="80" />
         <p class="hint">Date</p>
         <div class="tags dates">
@@ -94,6 +95,8 @@ export function mountAdd(root) {
   });
 
   // ---- steps ----
+  // Credit has no category panel: its two logical steps are physical panels 0 and 2.
+  const prevStep = () => (type === 'credit' && step === 2 ? 0 : step - 1);
   function go(n) {
     const dir = n > step ? 1 : -1;
     step = n;
@@ -102,14 +105,16 @@ export function mountAdd(root) {
     panels.forEach((p, i) => { p.hidden = i !== n; });
     const p = panels[n];
     p.classList.remove('slide-l', 'slide-r'); p.offsetWidth; p.classList.add(dir > 0 ? 'slide-l' : 'slide-r');
-    title.textContent = TITLES[n];
+    const credit = type === 'credit';
+    title.textContent = credit ? (n === 0 ? TITLES[0] : TITLES[2]) : TITLES[n];
     back.hidden = n === 0;
-    stepOf.textContent = `Step ${n + 1} of 3`;
+    stepOf.textContent = credit ? `Step ${n === 0 ? 1 : 2} of 2` : `Step ${n + 1} of 3`;
     requestAnimationFrame(fitAmount);
     lbl.textContent = n === 2 ? 'Add expense' : 'Continue';
     kind.textContent = type === 'debit' ? 'Debit' : 'Credit';
     if (n === 2) {
-      const c = catById(sel);
+      const c = !credit && catById(sel);
+      catSum.hidden = credit;
       catSum.innerHTML = c ? `<span class="ci">${icon(c.icon, 14)}</span><span>${esc(c.name)}</span>` : '';
       if (matchMedia('(pointer: fine)').matches) setTimeout(() => step === 2 && note.focus(), 260);
     }
@@ -127,7 +132,7 @@ export function mountAdd(root) {
     if (e.target.closest('[data-pick]')) { haptics.tap(); openCalendar({ value: custom, onPick: (d) => setDate(0, d) }); }
   });
 
-  back.addEventListener('click', () => { haptics.tap(); go(step - 1); });
+  back.addEventListener('click', () => { haptics.tap(); go(prevStep()); });
   catSum.addEventListener('click', () => { haptics.tap(); go(1); });
 
   // ---- categories ----
@@ -182,12 +187,12 @@ export function mountAdd(root) {
 
   const shake = (el) => { el.classList.remove('shake'); el.offsetWidth; el.classList.add('shake'); haptics.error(); };
 
-  // ---- primary button: Continue → Continue → Add expense ----
+  // ---- primary button: Continue → Continue → Add expense (credit skips the category step) ----
   addBtn.addEventListener('click', () => {
-    if (step === 0) { if (toMinor(raw) <= 0) return shake(amountWrap); haptics.tap(); return go(1); }
+    if (step === 0) { if (toMinor(raw) <= 0) return shake(amountWrap); haptics.tap(); return go(type === 'credit' ? 2 : 1); }
     if (step === 1) { if (!sel) return shake(chips); haptics.tap(); return go(2); }
     const date = when();
-    addExpense({ amount: toMinor(raw), type, categoryId: sel, note: note.value, date });
+    addExpense({ amount: toMinor(raw), type, categoryId: type === 'credit' ? null : sel, note: note.value, date });
     const d = new Date(date);
     goToMonth({ y: d.getFullYear(), m: d.getMonth() }); // so a back-dated entry is visible straight away
     haptics.success();

@@ -3,6 +3,7 @@ import { monthName, shiftMonth } from '../utils/format.js';
 import * as haptics from '../utils/haptics.js';
 import { ui } from '../utils/icons.js';
 import { filterBtnHTML } from './Filters.js';
+import { getName } from '../utils/profile.js';
 import logoUrl from '../assets/logo.png';
 
 // Desktop chrome: icon rail, top bar and greeting. Hidden below 768px via CSS.
@@ -25,12 +26,25 @@ export function mountShell({ onActivity, onBudgets }) {
     <button class="avatar" aria-label="Profile">${ui('user', 20)}</button>`;
 
   $('titlebar').innerHTML = `
+    <div class="mhead">
+      <img class="mlogo" src="${logoUrl}" alt="Penny Monkey" />
+      <div class="mhead-actions">
+        <button class="icon-btn msearch" data-act="search" aria-label="Search">${ui('search', 20)}</button>
+        <button class="fab-add" data-act="add" aria-label="Add expense">${ui('plus', 22, { sw: 2.5 })}</button>
+      </div>
+    </div>
     <p class="tdate"></p>
     <h1 class="greet"></h1>
     <p class="insight"></p>`;
 
-  const hour = new Date().getHours();
-  $('titlebar').querySelector('.greet').textContent = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  function greet() {
+    const hour = new Date().getHours();
+    const part = hour < 12 ? 'Good Morning' : hour < 18 ? 'Good Afternoon' : 'Good Evening';
+    const name = getName();
+    $('titlebar').querySelector('.greet').textContent = name ? `${part}, ${name}` : part;
+  }
+  greet();
+  addEventListener('namechange', greet);
   $('titlebar').querySelector('.tdate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
   // One honest sentence about the month, from the real numbers.
@@ -54,6 +68,7 @@ export function mountShell({ onActivity, onBudgets }) {
     haptics.tap();
     const a = b.dataset.act;
     if (a === 'add') dispatchEvent(new Event('add:open'));
+    else if (a === 'search') dispatchEvent(new Event('nav:wallet'));
     else if (a === 'activity') onActivity();
     else if (a === 'budgets') onBudgets();
   });

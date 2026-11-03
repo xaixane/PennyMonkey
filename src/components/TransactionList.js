@@ -115,6 +115,40 @@ export function openActivity(focus) {
   openSheet(c, { onClose: off });
 }
 
+// The Wallet tab: this month's transactions in one tile. autoFit shows only the rows that fit
+// (no scrolling) and surfaces the rest as "+N more", which opens the full-month sheet.
+export function mountWallet(root) {
+  root.innerHTML = `
+    <div class="tile-head"><div class="th"><span class="caps">Wallet</span><span class="tsub wallet-sum"></span></div>${filterBtnHTML()}</div>
+    <div class="fit alist wallet-list"></div>`;
+  const box = root.querySelector('.wallet-list'), sum = root.querySelector('.wallet-sum');
+  const refit = autoFit(box);
+  function render() {
+    const facts = monthFacts();
+    const spent = facts.all.reduce((t, e) => t + (e.type === 'debit' ? e.amount : 0), 0);
+    sum.textContent = facts.all.length ? `${facts.all.length} this month · ${money(spent)} spent` : '';
+    let day = '';
+    box.innerHTML = facts.all.length
+      ? facts.all.map((e) => {
+          const r = rowParts(e, facts), d = relDay(e.date);
+          const label = d !== day ? `<div class="day-label">${d}</div>` : '';
+          day = d;
+          return `${label}<button class="arow" data-ripple data-cid="${r.c.id}">${r.ico}${r.main}${r.amt}</button>`;
+        }).join('') + '<button class="more" data-all hidden></button>'
+      : '<div class="empty"><p>No transactions yet</p><button class="btn ghost" data-add>Add expense</button></div>';
+    refit();
+  }
+  root.addEventListener('click', (e) => {
+    if (e.target.closest('[data-all]')) { haptics.tap(); openActivity(null); return; }
+    if (e.target.closest('[data-add]')) { haptics.tap(); dispatchEvent(new Event('add:open')); return; }
+    const row = e.target.closest('.arow');
+    if (row) { haptics.tap(); openActivity(row.dataset.cid); }
+  });
+  subscribe((k) => { if (k.has('expenses') || k.has('categories') || k.has('month')) render(); });
+  addEventListener('themechange', render);
+  render();
+}
+
 export function mountTransactions(root) {
   root.innerHTML = `
     <div class="tile-head"><div class="th"><span class="caps">Recent activity</span></div>
@@ -143,7 +177,6 @@ export function mountTransactions(root) {
     if (e.target.closest('[data-add]')) {
       haptics.tap();
       dispatchEvent(new Event('add:open'));
-      if (!matchMedia('(min-width: 768px)').matches) document.querySelector('#tabbar .tab')?.click(); // phones: the Add tab
       return;
     }
     const row = e.target.closest('.arow');

@@ -152,7 +152,8 @@
 .sheet-sum { margin-top: -8px; font-size: var(--fs-sub); color: var(--text3); }
 .filters { gap: 6px; }
 .sheet-list { display: flex; flex-direction: column; }
-.sheet-list .day-label { background: var(--card); padding: 14px 8px 6px; }
+/* dates sit inline and plain — no pill, no sticky background */
+.sheet-list .day-label { position: static; background: transparent; padding: 14px 2px 6px; }
 .swipe { position: relative; overflow: hidden; border-radius: var(--r-inner); }
 .swipe.leaving { transition: transform 240ms ease-in, opacity 240ms ease-in; transform: translateX(-100%); opacity: 0; }
 .row-fg { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 8px; touch-action: pan-y; will-change: transform; transition: transform 300ms var(--spring); background: var(--card); }
@@ -213,18 +214,33 @@
 .open .backdrop { opacity: 1; }
 .sheet { position: absolute; left: 0; right: 0; bottom: -80px; max-width: 520px; margin: 0 auto; max-height: calc(90% + 80px); display: flex; flex-direction: column; overflow: hidden; background: var(--card); border-radius: 20px 20px 0 0; transform: translateY(100%); will-change: transform; transition: transform 400ms cubic-bezier(0.32, 1.2, 0.5, 1); }
 .open .sheet { transform: none; }
-/* top row: Back on the left, the drag grip in the middle (an equal spacer on the right keeps the grip centred) */
-.sheet-nav { flex: none; display: flex; align-items: center; padding: 4px 10px 0; }
-.sheet-back { flex: none; width: 84px; height: 40px; display: inline-flex; align-items: center; justify-content: flex-start; gap: 2px; padding: 0 12px 0 6px; border-radius: 999px; color: var(--link); font-size: var(--fs-body); transition: background-color 150ms, transform 350ms var(--spring); }
-.sheet-back:active { transform: scale(0.96); }
-.sheet-nav-gap { flex: none; width: 84px; }
+/* top row: just the drag grip — dragging it down, tapping the backdrop, or the system back all close the sheet */
+.sheet-nav { flex: none; display: flex; align-items: center; padding: 4px 10px 12px; }
 .grip { flex: 1; height: 44px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; }
 .grip i { width: 36px; height: 4px; border-radius: 2px; background: var(--text3); opacity: 0.5; }
 .sheet-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(80px + var(--sab)); }
 .sheet-body { padding: 0 24px 24px; display: flex; flex-direction: column; gap: 16px; }
 .sheet-body h3 { font-size: 22px; letter-spacing: var(--ls-lg); line-height: 1.2; }
 .sheet-body p { font-size: var(--fs-body); color: var(--text2); }
+
+/* desktop: a sheet is a right-side drawer, not a centered bottom sheet. Back gets its own row above the heading. */
+@media (min-width: 768px) {
+  .sheet { left: auto; right: 0; top: 0; bottom: 0; margin: 0; width: min(460px, 100vw); max-width: 460px; max-height: none; border-radius: 20px 0 0 20px; transform: translateX(100%); transition: transform 400ms cubic-bezier(0.32, 0.72, 0, 1); }
+  .open .sheet { transform: none; }
+  .sheet-nav { padding: 16px 18px 12px; }
+  .grip { display: none; } /* a right-edge drawer doesn't drag closed; the backdrop click handles it */
+  .sheet-scroll { padding-bottom: calc(24px + var(--sab)); }
+  .sheet-body { padding: 10px 24px 28px; }
+  /* frosted gives the sheet top-rounded corners; a right drawer wants them on the left */
+  html:is([data-theme='frosted'], [data-theme='frostedlight']) .sheet { border-radius: 20px 0 0 20px; border-bottom: 1px solid var(--edge); }
+}
 .row-btns { display: flex; gap: 8px; }
+.profile-id { display: flex; align-items: center; gap: 12px; }
+.avatar.big { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--track); color: var(--text2); display: flex; align-items: center; justify-content: center; }
+.profile-name { flex: 1; min-width: 0; }
+.profile-body [data-open-settings] { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.about-block { display: flex; flex-direction: column; gap: 4px; }
+.about-block p { font-size: var(--fs-sub); }
 .field { height: 48px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--line); background: var(--track); outline: 0; color: var(--text); font-size: var(--fs-body); }
 .field:focus { border-color: var(--text); }
 .field::placeholder { color: var(--text3); }
@@ -244,7 +260,7 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
   .btn.primary:hover, .btn-add:hover { filter: brightness(1.06); }
   .arow:hover { background: var(--card2); }
 }
-@media (prefers-reduced-motion: reduce) { .tile, .bar i, .tab-ind, .views { transition: none; } .tile:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tile, .bar i, .tab-ind, .views, .sheet, .backdrop { transition: none; } .tile:hover { transform: none; } }
 
 /* ---------- phones ---------- */
 @media (max-width: 767px) {
@@ -266,13 +282,52 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
   .sheet-body { padding: 0 20px 24px; }
   .sheet-body h3 { font-size: 24px; letter-spacing: var(--ls-lg); }
   .opt { width: 44px; height: 44px; }
-  /* Insights holds three charts: on a phone they keep a readable height and the pane scrolls, instead of being squashed to fit */
-  #pane-an { grid-template-rows: none; grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  #pane-an::-webkit-scrollbar { display: none; }
-  #pane-an .tile { flex: none; }
-  #t-donut { height: 286px; }
-  #t-trend { height: 270px; }
-  #t-budget { height: 340px; }
+  /* tiles share the pane height (set by #pane-* grid rows); charts/lists fit, never scroll */
+  .pane > .tile { min-height: 0; }
+  .kpi { gap: 10px; }
+  .kpi-num { font-size: clamp(30px, 12vw, 44px); }
+  #t-spent .spark-wrap { min-height: 36px; }
+  /* Trend: drop the subtitle so the bars get real height, and keep the controls tight */
+  #t-trend { gap: 10px; }
+  #t-trend .tsub { display: none; }
+  #t-trend .tile-head { row-gap: 8px; }
+  .trend-wrap { min-height: 120px; }
+  /* Stats donut: stack donut over legend so it fills the card instead of leaving empty space */
+  #t-donut .donut-box { flex-direction: column; align-items: center; gap: 12px; }
+  #t-donut .donut-wrap { flex: 1 1 auto; width: 100%; min-height: 150px; }
+  #t-donut .legend { flex: none; width: 100%; }
+  /* Stats = a segmented view: one full-height card at a time, never three crammed in */
+  .stats-seg { display: flex; width: 100%; padding: 4px; }
+  .stats-seg button { flex: 1; padding: 10px 8px; font-size: 13px; }
+  #pane-stats > .tile { display: none; }
+  #pane-stats[data-view='overview'] #t-trend,
+  #pane-stats[data-view='overview'] #t-donut,
+  #pane-stats[data-view='budget'] #t-budget { display: flex; }
+  /* Overview slide: trend on top, breakdown below, each taking half the card space */
+  #pane-stats[data-view='overview'] { grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr); }
+  /* Profile = settings in one tile, laid out to fit: compact 2-up theme swatches, no per-theme note */
+  #t-profile { overflow: hidden; }
+  #t-profile .sheet-body { padding: 4px; height: 100%; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+  #t-profile h3 { font-size: 20px; letter-spacing: var(--ls-lg); margin-bottom: 2px; }
+  #t-profile .hint { margin: 2px 0; }
+  #t-profile .theme-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-height: 0; }
+  #t-profile .theme-opt { min-height: 0; padding: 7px 10px; gap: 10px; border-radius: 14px; }
+  #t-profile .theme-opt .swatch { width: 40px; height: 32px; }
+  #t-profile .t-name small { display: none; }
+  #t-profile .data-actions { margin-top: auto; }
+
+  /* mobile header: logo, search, lime add button */
+  .mhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .mlogo { width: 44px; height: 44px; border-radius: 12px; object-fit: contain; }
+  .mhead-actions { display: flex; align-items: center; gap: 10px; }
+  .msearch { width: 48px; height: 48px; }
+  .fab-add { width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-grad); color: var(--on-accent); box-shadow: var(--accent-raised); }
+  .fab-add:active { transform: scale(0.94); }
+
+  /* five icon-only tabs */
+  #tabbar { grid-template-columns: repeat(5, 1fr); }
+  .tab span { display: none; }
+  .tab-ind { width: calc((100% - 8px) / 5); }
 }
 
 /* ==========================================================================
@@ -306,8 +361,11 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
   .insight { font-size: var(--fs-body); color: var(--text2); }
 
   .views { grid-area: views; align-self: stretch; display: grid; height: auto; transform: none !important; transition: none; will-change: auto; gap: var(--gap); min-width: 0; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: stretch; }
-  .pane, #pane-add, #pane-tx, #pane-an { display: contents; }
+  .pane { display: contents; }
   .pane[inert] { pointer-events: auto; }
+  /* Wallet and Profile are phone-only tabs; on desktop the full list is a sheet and settings is the rail button */
+  #t-wallet, #t-profile { display: none; }
+  .mhead, .stats-seg { display: none; }
   #t-spent { grid-area: spent; } #t-trend { grid-area: trend; }
   #t-tx { grid-area: tx; } #t-donut { grid-area: donut; } #t-budget { grid-area: bud; }
 
@@ -399,6 +457,18 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 /* settings sheet */
 .data-actions { display: flex; flex-direction: column; gap: 8px; }
 .sheet-body .hint { margin-top: 4px; }
+
+/* Filter sheet: comfortable, touch-sized controls and a compact month stepper (no chip wall) */
+.filter-body { gap: 10px; }
+.filter-body .hint { margin: 10px 0 2px; }
+.filter-body .seg { display: flex; width: 100%; padding: 4px; }
+.filter-body .seg button { flex: 1; padding: 11px 12px; font-size: 14px; }
+.filter-body .filter-cats { gap: 8px; }
+.filter-body .filter-cats .tag { padding: 11px 16px; font-size: 14px; }
+.month-step { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px; }
+.month-step .icon-btn { width: 48px; height: 48px; }
+.month-step .icon-btn:disabled { opacity: 0.3; pointer-events: none; }
+.month-step .mo-label { flex: 1; text-align: center; font-size: 16px; font-weight: 600; letter-spacing: var(--ls-base); color: var(--text); }
 
 /* phones: a compact strip, and if the head still runs out of room the actions drop below instead of being pushed off-screen */
 @media (max-width: 767px) {

@@ -1,7 +1,7 @@
 import * as haptics from '../utils/haptics.js';
 import { ui } from '../utils/icons.js';
 
-const TABS = [['Add', 'plus'], ['Activity', 'list'], ['Insights', 'chart']];
+const TABS = [['Add', 'plus'], ['Home', 'home'], ['Stats', 'chart'], ['Wallet', 'wallet'], ['Profile', 'user']];
 
 export function mountTabBar(el, onChange) {
   el.innerHTML = `<div class="tab-ind"></div>` + TABS.map(([label, ic], i) =>
