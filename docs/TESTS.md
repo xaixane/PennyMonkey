@@ -50,3 +50,53 @@ Must cover (spec §13 "financial calculations" list):
 **Security check:** N/A — no external input, no auth, pure calculation over local state.
 
 **Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G3] XP + levels ledger
+
+**Goal:** idempotent XP ledger and level calculation, built on G1's `gamification_events`
+store (merged `f5ad478`). No duplicate XP from the same event (import, recalc, re-render).
+
+**Automated check:** `npx vitest run test/gamification-xp.test.js` — expect exit 0.
+Must cover:
+1. Awarding XP for a given event id writes exactly one `gamification_events` row via
+   `src/gamification/store.js`'s `put` (keyPath 'id' dedupes by construction) — awarding
+   the same event id twice does not double the user's total XP.
+2. Level is derived from total XP via a configurable threshold table (not hardcoded
+   per-level ifs) matching spec §7's ranges (1-3 Money Rookie, 4-6 Habit Builder, 7-10
+   Budget Strategist, 11-15 Savings Specialist, 16-20 Financial Architect, 21+ PennyMonkey
+   Elite) — test at least one boundary (e.g. XP that crosses from level 3 into level 4).
+3. XP values for actions are named constants (not magic numbers scattered at call sites),
+   matching the illustrative schedule in spec §7 (configurable, not empirically fixed).
+4. No XP-per-transaction and no XP-per-rupee-spent entry points exist (spec §7 hard rule)
+   — the module's public API should only expose discrete reviewable actions (e.g.
+   `awardXp(eventId, action)`), not a free-form amount tied to a money value.
+
+**Security check:** N/A — local-only, no external input.
+
+**Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G4] Streaks
+
+**Goal:** three streak types (tracking, review, savings-habit) per spec §4, backed by G1's
+`streaks` store, using the user's local calendar day (not UTC).
+
+**Automated check:** `npx vitest run test/gamification-streaks.test.js` — expect exit 0.
+Must cover:
+1. Consecutive local-calendar-day credit extends the current streak; a gap of >1 local day
+   ends it (current resets) without deleting `best`/historical fields.
+2. A confirmed no-spend day counts toward the tracking streak; simply opening the app does
+   not (spec §4 hard rule — "opening the app alone does not count").
+3. Recording the same day's credit twice (duplicate transaction, edit, or import) does not
+   advance the streak twice for that day — idempotent by local calendar date, not by event
+   count.
+4. A UTC-boundary case: a transaction timestamped near midnight must land on the correct
+   *local* day for streak purposes, not flip across UTC midnight (use a non-UTC offset in
+   the test to catch this).
+
+**Security check:** N/A — local-only, no external input.
+
+**Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
