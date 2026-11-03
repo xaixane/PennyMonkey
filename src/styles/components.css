@@ -499,3 +499,11 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 /* Budgets tile: a recorded-data snapshot (comparison, savings rate, missions)
    appended below the budget rows. Reuses .hint/.muted; no new design system. */
 .gamification-snapshot { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--edge); font-size: var(--fs-sub); }
+
+/* Login gate: a fixed full-screen cover, not dismissible, above everything else
+   (sheets included) until the user authenticates. Reuses .field/.btn - no new design
+   system, just the existing form controls laid out full-screen instead of in a sheet. */
+.login-screen { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: var(--bg); padding: 24px; }
+.login-form { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 360px; }
+.login-form h1 { font-size: var(--fs-head); font-weight: 700; margin: 0; }
+.login-error { color: var(--debit); font-size: var(--fs-sub); margin: 0; }

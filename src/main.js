@@ -12,7 +12,10 @@ import { mountTransactions, mountWallet, openActivity } from './components/Trans
 import { mountInsights } from './components/Analytics.js';
 import { openSettings, mountProfile } from './components/Settings.js';
 import { mountMomentum } from './components/MomentumCard.js';
+import { mountLogin } from './components/Login.js';
 import { loadDemo, addNovemberTestEntries } from './demo.js';
+import { loadSession, loggedIn } from './utils/auth.js';
+import { startSync } from './sync.js';
 
 const $ = (id) => document.getElementById(id);
 const views = $('views');
@@ -130,3 +133,10 @@ document.fonts?.ready.then(() => dispatchEvent(new Event('themechange')));
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
+
+// Auth gate: the app shell is already mounted above (inert behind the login screen,
+// same as a closed sheet) - once authenticated it syncs with the backend immediately.
+loadSession().then(() => {
+  if (loggedIn()) startSync();
+  else mountLogin(startSync);
+});

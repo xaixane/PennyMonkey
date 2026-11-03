@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 
 const DB_NAME = 'spendly';
 const LEGACY_VERSION = 1;
-const UPGRADED_VERSION = 2;
+const UPGRADED_VERSION = 3; // bumped when src/db.js added the sync-layer stores (outbox, syncMeta, auth)
 const LEGACY_STORES = ['expenses', 'categories'];
 const GAMIFICATION_STORES = [
   'user_goals',

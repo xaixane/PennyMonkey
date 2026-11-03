@@ -1,6 +1,6 @@
 // Thin promise wrapper over IndexedDB with a debounced write queue.
 const DB_NAME = 'spendly';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORES = ['expenses', 'categories'];
 // Gamification state lives in the same database, in its own stores (see
 // src/gamification/store.js). The list lives here so this module owns the schema.
@@ -13,7 +13,10 @@ export const GAMIFICATION_STORES = [
   'streaks',
   'gamification_settings',
 ];
-const ALL_STORES = [...STORES, ...GAMIFICATION_STORES];
+// Sync layer (see src/sync.js, src/utils/auth.js): `outbox` queues local mutations to
+// push to the backend, `syncMeta` holds the pull cursor, `auth` holds the JWT pair.
+export const SYNC_STORES = ['outbox', 'syncMeta', 'auth'];
+const ALL_STORES = [...STORES, ...GAMIFICATION_STORES, ...SYNC_STORES];
 let dbp;
 
 export function open() {
