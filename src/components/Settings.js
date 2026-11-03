@@ -2,7 +2,7 @@ import { openSheet, confirmSheet } from './BottomSheet.js';
 import * as haptics from '../utils/haptics.js';
 import { ui } from '../utils/icons.js';
 import { THEMES, currentTheme, applyTheme } from '../utils/theme.js';
-import { loadDemo, deleteAll } from '../demo.js';
+import { loadDemo, deleteAll, seedConsistentYear } from '../demo.js';
 import { getName, setName } from '../utils/profile.js';
 import { esc } from '../utils/format.js';
 import { state, importData } from '../store.js';
@@ -37,6 +37,7 @@ function fillSettings(c, close) {
       <input class="import-file" type="file" accept="application/json" hidden />
       <p class="hint import-status" hidden></p>
       <button class="btn ghost" data-demo>Replace with 7 months of test data</button>
+      <button class="btn ghost" data-demo-year>Replace with a consistent year (Jan–now)</button>
       <button class="btn ghost" data-clear>Delete all expenses</button>
     </div>
     <p class="hint">About</p>
@@ -61,6 +62,10 @@ function fillSettings(c, close) {
     if (e.target.closest('[data-demo]')) {
       if (await confirmSheet({ title: 'Replace all expenses?', text: 'Everything you have added is removed and replaced with seven months of random test data.', confirmLabel: 'Replace' })) {
         haptics.success(); await loadDemo(); close?.();
+      }
+    } else if (e.target.closest('[data-demo-year]')) {
+      if (await confirmSheet({ title: 'Replace all expenses?', text: 'Everything you have added is removed and replaced with a full year of consistent activity (January 1 of this year through today), with streaks, XP, and badges earned to match.', confirmLabel: 'Replace' })) {
+        haptics.success(); await seedConsistentYear(); close?.();
       }
     } else if (e.target.closest('[data-clear]')) {
       if (await confirmSheet({ title: 'Delete all expenses?', text: 'This removes every expense and can’t be undone.', confirmLabel: 'Delete all' })) {
