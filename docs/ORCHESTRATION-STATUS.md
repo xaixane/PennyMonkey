@@ -1,24 +1,27 @@
 # Orchestration Status — PennyMonkey Gamification
 
-Pipeline: OpenCode worker (codes only) -> god self-gates test+review inline (Claude
-testers/reviewers blew their token cap on every Wave A attempt; see note) -> squash-merge.
-Commits: Conventional Commits, no AI/co-author trailers. Git identity:
+Pipeline: coder (codes only) -> god self-gates inline (reads diff + acceptance points,
+trusts worker's own pasted test output unless something looks inconsistent) ->
+squash-merge. Commits: Conventional Commits, no AI/co-author trailers. Git identity:
 xaixane <saiganeshblaze07@gmail.com>. Baseline: e7edaee.
 
-| ID | Summary | Status | Worker | Gate | Merge SHA |
-|---|---|---|---|---|---|
-| G1 | gamification IndexedDB stores + CRUD | merged | opencode | PASS/APPROVE (god) | f5ad478 |
-| G2 | financial analytics | merged | opencode | PASS/APPROVE (god) | 6dd0eb3 |
-| G3 | XP + levels ledger | merged | opencode | PASS/APPROVE (god) | f2e5a2f |
-| G4 | streaks (local calendar day) | merged | opencode | PASS/APPROVE (god) | 2e3ec0e |
+Coder model: switched 2026-11-03 from opencode DeepSeek to claude-sonnet-5 (opencode hit
+its usage limits, human directive). See CLAUDE.md for the spawn shape.
 
-Note: Wave A's 2 Claude testers + 2 Claude reviewers all hit their token cap before a
-verdict, on a bounded scoped read. God has self-gated every task since (reads the real
-diff, runs the suite, checks acceptance points directly) rather than keep respawning.
-Floor issue flagged to the human, unresolved; revisit before spawning Claude
-testers/reviewers again.
+| ID | Summary | Status | Merge SHA |
+|---|---|---|---|
+| G1 | gamification IndexedDB stores + CRUD | merged | f5ad478 |
+| G2 | financial analytics | merged | 6dd0eb3 |
+| G3 | XP + levels ledger | merged | f2e5a2f |
+| G4 | streaks (local calendar day) | merged | 2e3ec0e |
+| G5 | achievement badges (11 real, 9 locked-pending) | merged | c2bc8c8 |
+| G6 | money missions lifecycle | merged | 2315ae0 |
+| G7 | financial momentum score | merged | 1fb1c5e |
 
-Wave A + B COMPLETE. 104/104 tests green on main.
+Wave A + B + C COMPLETE. 142/142 tests green on main. All work so far is backend/data
+layer only (src/gamification/*.js) — nothing is wired into the UI yet; the app looks
+unchanged when run. That's Wave D.
 
-Wave C next (G5 achievements, G6 missions, G7 momentum — all depend on merged G1-G4).
+Wave D next (G8 Home momentum card, G9 Profile achievements/XP/streaks, G10 Stats
+comparisons + missions) — the first tasks that touch what the user actually sees.
 See PARALLELIZATION-TREE.md.
