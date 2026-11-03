@@ -6,6 +6,7 @@ import { loadDemo, deleteAll } from '../demo.js';
 import { getName, setName } from '../utils/profile.js';
 import { esc } from '../utils/format.js';
 import { state, importData } from '../store.js';
+import { renderAchievements } from './Achievements.js';
 
 // A JSON backup of everything on this device. Re-importing it (even the same file twice) is safe:
 // importData only adds rows that aren't already here.
@@ -94,9 +95,16 @@ export function mountProfile(root) {
       <span class="avatar big">${ui('user', 26)}</span>
       <input class="field profile-name" placeholder="Your name" maxlength="24" value="${esc(getName())}" />
     </div>
-    <button class="btn ghost" data-open-settings>${ui('settings', 16)}<span>Settings</span></button>`;
+    <button class="btn ghost" data-open-settings>${ui('settings', 16)}<span>Settings</span></button>
+    <div class="achv-mount"></div>`;
   root.innerHTML = '';
   root.append(c);
+
+  // Rendered async and appended on its own: a gamification failure here must never
+  // block the profile name/settings above, which are already on screen.
+  renderAchievements()
+    .then((html) => { c.querySelector('.achv-mount').innerHTML = html; })
+    .catch((err) => console.error('achievements render failed', err));
 
   const nameInput = c.querySelector('.profile-name');
   nameInput.addEventListener('blur', () => setName(nameInput.value.trim()));

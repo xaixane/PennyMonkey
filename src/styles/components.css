@@ -475,3 +475,17 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
   #t-tx .tile-head { flex-wrap: wrap; row-gap: 8px; }
   #t-tx .head-actions { margin-left: auto; }
 }
+
+/* Profile tab: achievements (level/XP, streaks, badges). No animation added, so
+   prefers-reduced-motion has nothing here to guard against. */
+.achv-section { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; }
+.achv-level { display: flex; flex-direction: column; gap: 2px; }
+.achv-xp { font-size: var(--fs-head); font-weight: 600; letter-spacing: var(--ls-base); }
+.achv-streak-list { display: flex; flex-direction: column; gap: 6px; list-style: none; }
+.achv-streak-row { display: flex; justify-content: space-between; font-size: var(--fs-body); }
+.achv-family { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.achv-badge-list { display: flex; flex-direction: column; gap: 6px; list-style: none; }
+.achv-badge { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--hover); }
+.achv-badge.locked { opacity: 0.55; }
+.achv-badge-name { font-weight: 600; }
+.achv-badge-desc { font-size: var(--fs-sub); }
