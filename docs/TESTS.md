@@ -180,3 +180,76 @@ Must cover:
 **Security check:** N/A — local-only.
 
 **Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G8] UI: Home momentum card
+
+**Goal:** per spec §11, the Home pane gains a compact momentum/streak/mission/insight
+summary — the user's financial position stays the focal point, not a wall of badges/XP.
+
+**Automated check:** `npx vitest run test/gamification-momentum-card.test.js` — expect
+exit 0. Must cover:
+1. Renders without throwing when there is no gamification data yet (fresh install —
+   insufficient-data states from momentum.js/streaks.js/missions.js must degrade to a
+   clear, non-crashing empty/placeholder state).
+2. Shows the momentum total when `status` is 'ok' or 'partial', and an honest
+   "not enough data" message when `status` is 'insufficient-data' — never a fabricated
+   number.
+3. Shows at most ONE active mission (if any), not a list of every mission ever created.
+4. Does not render badge/XP decoration inline on Home (spec: avoid filling the home
+   screen with badges, XP, decorative metrics — that belongs on Profile/G9).
+
+**Security check:** N/A — local-only, renders from already-validated store data.
+
+**Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G9] UI: Profile achievements, XP, streaks
+
+**Goal:** per spec §11, the Profile tab gains current level/XP progress, badge
+collection (locked badges visible as discoverable goals, not hidden), current/best
+streaks, following the existing Settings.js/mountProfile structure and visual style
+(themes, neon-lime accent).
+
+**Automated check:** `npx vitest run test/gamification-profile.test.js` — expect exit 0.
+Must cover:
+1. Renders level + XP progress toward next level (from xp.js's levelInfo), including
+   the max-level case (no "next level" to show).
+2. Renders every badge from achievements.js's allBadges() — locked ones visibly present
+   (not omitted), each showing name/description/family at minimum.
+3. Renders all three streak types (current + best) from streaks.js's getAllStreaks(),
+   including the zero-streak case (never started) without throwing or showing "NaN".
+4. Respects `prefers-reduced-motion` for any animation/celebration element added (spec
+   accessibility requirement) — at minimum, confirm no animation is unconditionally
+   applied without a reduced-motion guard in the CSS/JS added.
+
+**Security check:** N/A — local-only.
+
+**Status:** ☐ not started · ☑ in worker · ☐ in test · ☐ failed · ☐ merged
+
+---
+
+## [G10] UI: Stats comparisons + mission performance
+
+**Goal:** per spec §11, the Stats pane gains month-over-month comparison (via G2's
+comparablePeriod), savings rate / recorded surplus display, and mission performance —
+with clear comparison-period labels (never comparing a partial month to a complete one
+without saying so).
+
+**Automated check:** `npx vitest run test/gamification-stats.test.js` — expect exit 0.
+Must cover:
+1. Renders a month-over-month comparison using analytics.js's comparablePeriod, and
+   visibly labels when the comparison is "adjusted" (partial month) vs "comparable"
+   (both complete) — never silent.
+2. Renders savingsRate/recordedSurplus for the current month, using recordedSurplus's
+   own language (never claims "savings" where the module says "recorded surplus").
+3. Renders mission performance (active + recently completed missions from missions.js)
+   without throwing when there are zero missions.
+4. Does not duplicate the existing donut/trend/budget tiles' functionality — this is an
+   additional tile, not a rewrite of Analytics.js's existing charts.
+
+**Security check:** N/A — local-only.
+
+**Status:** ☐ not started · ☐ in worker · ☐ in test · ☐ failed · ☐ merged
