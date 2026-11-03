@@ -50,36 +50,49 @@ verdict against `docs/TESTS.md`) → Claude reviewer (read-only, APPROVE / REQUE
 ESCALATE) → god pre-merge commit audit → squash-merge + worktree/branch cleanup. Never
 skip the tester. Max 2-3 concurrent worker+tester pairs.
 
-**Model policy:** god/orchestrator = Opus only. Coders = opencode DeepSeek
-(`opencode/deepseek-v4.1-flash-free`) via the `opencode-tui` wrapper — never Claude for
-implementation. Testers + reviewers = Claude (Sonnet), read-only.
+**Model policy (updated 2026-11-03, human directive — opencode DeepSeek retired, it hit
+its usage limits):** god/orchestrator = Opus only. Coders = **Claude Sonnet 5**
+(`claude-sonnet-5`) — no `command`/`provider` override needed, Claude is the harness
+default. The opencode/DeepSeek recipe below is kept for reference only; do not use it
+unless told to switch back.
 
-**Coder spawn-request shape (all three fields required or the harness silently defaults
-to the `claude` binary, which rejects `--prompt`, and the worker dies with zero activity):**
+**Coder spawn-request shape:**
 ```json
 {
   "name": "<id>-coder",
   "cwd": "<worktree path, outside the project folder>",
   "isolate": false,
-  "command": "/home/xaixane/HarnessAgents/hive/bin/opencode-tui",
-  "provider": "opencode",
-  "model": "opencode/deepseek-v4.1-flash-free",
+  "model": "claude-sonnet-5",
   "tokenCap": 400000,
   "objective": "..."
 }
 ```
-Before dispatch, write a model-only `opencode.json` into the worktree root:
-`{"$schema":"https://opencode.ai/config.json","model":"opencode/deepseek-v4.1-flash-free"}`
-(the bare TUI reads its model from here; it rejects an injected `--model` flag, which is
-why the wrapper strips it).
+Scope the objective tightly regardless of model: name exact files to read, say "do not
+grep or explore the rest of the repo." god's own Claude testers/reviewers for Wave A-C
+blew their token cap on every single bounded read-only check (2 testers + 2 reviewers,
+4 for 4) despite tight scoping — unresolved cause, flagged to the human. Watch for the
+same pattern on Sonnet 5 coders; if a worker runs away, gate the check inline yourself
+rather than respawning repeatedly.
 
-**Worker idle reap:** the TUI repaints without emitting stdout lines, so the harness's
-idle-reaper can kill a silently-working worker. Check
-`~/.config/munder-difflin/config.json`'s `workerIdleTimeoutMinutes` is raised (180, not
-the 20 default) before dispatching a long task.
+<details>
+<summary>Retired: opencode DeepSeek coder recipe (kept for reference)</summary>
+
+Coders were opencode DeepSeek (`opencode/deepseek-v4.1-flash-free`) via the
+`opencode-tui` wrapper. Spawn shape required `"command":
+"/home/xaixane/HarnessAgents/hive/bin/opencode-tui"` and `"provider": "opencode"` — the
+harness silently defaults to the `claude` binary without `command`, and the worker dies
+with zero activity. Needed a model-only `opencode.json` written into the worktree root
+before dispatch:
+`{"$schema":"https://opencode.ai/config.json","model":"opencode/deepseek-v4.1-flash-free"}`.
+The TUI repaints without emitting stdout lines, so the harness's idle-reaper could kill a
+silently-working worker — required raising
+`~/.config/munder-difflin/config.json`'s `workerIdleTimeoutMinutes` to 180 (not the 20
+default).
+
+</details>
 
 **Tester/reviewer spawn-request shape:** `{"name", "cwd", "isolate": false, "model":
-"claude-sonnet-4-6"}` — no `command`/`provider` (Claude is the harness default).
+"claude-sonnet-5"}` — no `command`/`provider` (Claude is the harness default).
 
 ## Git standards
 
