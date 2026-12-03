@@ -367,6 +367,8 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
   #t-wallet, #t-profile { display: none; }
   .mhead, .stats-seg { display: none; }
   #t-momentum { grid-area: mom; }
+  /* Momentum's 'mom' row is hidden (superseded by these), so they share it, 3 columns each. */
+  #t-level, #t-mission, #t-streak, #t-achievements { grid-column: span 3; }
   #t-spent { grid-area: spent; } #t-trend { grid-area: trend; }
   #t-tx { grid-area: tx; } #t-donut { grid-area: donut; } #t-budget { grid-area: bud; }
 
@@ -377,7 +379,7 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 
 /* 768–1279: Spent + Trend, then Recent activity full width, then Where it went + Budgets. The page scrolls. */
 @media (min-width: 768px) and (max-width: 1279px) {
-  .views { min-height: 1120px; grid-template-rows: auto minmax(340px, 1fr) minmax(340px, 1fr) minmax(380px, 1fr);
+  .views { min-height: 980px; grid-template-rows: 112px minmax(340px, 1fr) minmax(340px, 1fr) minmax(380px, 1fr);
     grid-template-areas: 'mom mom mom mom mom mom mom mom mom mom mom mom' 'spent spent spent spent spent spent trend trend trend trend trend trend' 'tx tx tx tx tx tx tx tx tx tx tx tx' 'donut donut donut donut donut donut bud bud bud bud bud bud'; }
   .donut-box { flex-direction: column; align-items: stretch; gap: 12px; }
   .donut-wrap { flex: 1 1 auto; min-height: 120px; }
@@ -387,7 +389,7 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 
 /* ≥1280: three columns that fit the viewport without scrolling */
 @media (min-width: 1280px) {
-  .views { min-height: 460px; grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  .views { min-height: 320px; grid-template-rows: 112px minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: 'mom mom mom mom mom mom mom mom mom mom mom mom' 'spent spent spent spent trend trend trend trend trend trend trend trend' 'tx tx tx tx donut donut donut donut bud bud bud bud'; }
 }
 
@@ -490,6 +492,33 @@ body.add-open #scrim { opacity: 1; pointer-events: auto; }
 .achv-badge.locked { opacity: 0.55; }
 .achv-badge-name { font-weight: 600; }
 .achv-badge-desc { font-size: var(--fs-sub); }
+
+/* Home tab: compact gamification strip (level/mission/streak/achievements). Each tile
+   is a single-row teaser; full detail lives in a sheet (achievements) or Settings
+   (level/streak) via data-open-profile/data-open-streaks, not here. */
+.level-card-inner, .mission-card-inner, .streak-card-inner { display: flex; align-items: center; gap: 10px; height: 100%; cursor: pointer; }
+.level-hex-img { width: 36px; height: 36px; object-fit: contain; flex: none; }
+.level-details, .streak-label-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.level-badge-label, .streak-count-title { font-size: var(--fs-sub); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.level-xp-counter, .streak-sub-label { font-size: var(--fs-sub); color: var(--text3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.level-progress-bar { height: 4px; border-radius: 99px; background: var(--hover); overflow: hidden; }
+.level-progress-fill { height: 100%; background: var(--brand); border-radius: 99px; }
+.streak-flame-icon { flex: none; color: var(--brand); }
+.streak-count-title { font-size: var(--fs-body); font-weight: 700; margin: 0; }
+
+.mission-card-inner { flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; cursor: default; }
+.mission-super-tag { display: flex; align-items: center; gap: 5px; color: var(--text3); }
+.mission-tag-ico { display: flex; }
+.mission-super-title { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+.mission-heading-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.mission-main-title { font-size: var(--fs-body); font-weight: 700; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mission-pct-pill { flex: none; font-size: var(--fs-sub); font-weight: 700; color: var(--brand); }
+.mission-next-action { font-size: var(--fs-sub); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.achv-tile-inner { display: flex; flex-direction: column; justify-content: center; height: 100%; gap: 8px; }
+.achv-head-count { font-size: var(--fs-sub); color: var(--text3); margin-left: 8px; }
+.achv-badges-row { display: flex; gap: 8px; }
+.achv-badge-img { width: 32px; height: 32px; object-fit: contain; border-radius: 8px; }
 
 /* Home tab: momentum card. Reuses .tile/.tile-head/.caps/.muted; no new design system. */
 .momentum-body { display: flex; flex-direction: column; gap: 6px; }

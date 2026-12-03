@@ -18,7 +18,7 @@ export const moneyCompact = (minor) => (minor < 0 ? '−' : '') + SYMBOL + compa
 
 // amount is in minor units (paise/cents)
 export function money(minor, { sign = false } = {}) {
-  const a = Math.abs(minor);
+  const a = Math.round(Math.abs(minor)); // callers may hand in a rescaled (non-integer) minor amount
   const whole = Math.floor(a / 100);
   const frac = a % 100;
   const body = SYMBOL + groupInt(whole) + (frac ? '.' + String(frac).padStart(2, '0') : '');
