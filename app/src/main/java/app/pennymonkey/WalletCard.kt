@@ -18,7 +18,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
@@ -31,13 +35,18 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.cos
+import kotlin.math.sin
 
-enum class Bank(val label: String, val logo: Int) {
-    SBI("SBI", R.drawable.bank_sbi), HDFC("HDFC", R.drawable.bank_hdfc), ICICI("ICICI", R.drawable.bank_icici),
-    AXIS("Axis", R.drawable.bank_axis), KOTAK("Kotak", R.drawable.bank_kotak), PNB("PNB", R.drawable.bank_pnb),
-    BOB("Baroda", R.drawable.bank_bob), CANARA("Canara", R.drawable.bank_canara), UNION("Union", R.drawable.bank_union),
-    INDIAN("Indian Bank", R.drawable.bank_indian), INDUSIND("IndusInd", R.drawable.bank_indusind),
-    IDFC("IDFC First", R.drawable.bank_idfc), YES("Yes Bank", R.drawable.bank_yes), FEDERAL("Federal", R.drawable.bank_federal);
+enum class Bank(val label: String, val logo: Int, val glass: Int?) {
+    SBI("SBI", R.drawable.bank_sbi, R.drawable.glass_sbi), HDFC("HDFC", R.drawable.bank_hdfc, R.drawable.glass_hdfc),
+    ICICI("ICICI", R.drawable.bank_icici, R.drawable.glass_icici), AXIS("Axis", R.drawable.bank_axis, R.drawable.glass_axis),
+    KOTAK("Kotak", R.drawable.bank_kotak, R.drawable.glass_kotak), PNB("PNB", R.drawable.bank_pnb, R.drawable.glass_pnb),
+    BOB("Baroda", R.drawable.bank_bob, R.drawable.glass_bob), CANARA("Canara", R.drawable.bank_canara, R.drawable.glass_canara),
+    UNION("Union", R.drawable.bank_union, R.drawable.glass_union), INDIAN("Indian Bank", R.drawable.bank_indian, R.drawable.glass_indian),
+    INDUSIND("IndusInd", R.drawable.bank_indusind, R.drawable.glass_indusind), IDFC("IDFC First", R.drawable.bank_idfc, R.drawable.glass_idfc),
+    // Its lettering is too small to survive as a mark, so the card prints the name
+    YES("Yes Bank", R.drawable.bank_yes, null), FEDERAL("Federal", R.drawable.bank_federal, R.drawable.glass_federal);
 
     companion object { fun of(name: String) = entries.find { it.name == name } }
 }
@@ -57,7 +66,7 @@ private const val WATER = """
 uniform float2 size;
 uniform float t;
 uniform float3 k0; uniform float3 k1; uniform float3 k2; uniform float3 k3; uniform float3 k4;
-float h(float2 p){ return fract(sin(dot(p, float2(127.1,311.7)))*43758.5453); }
+float h(float2 p){ float3 a=fract(float3(p.x,p.y,p.x)*0.1031); a+=dot(a, a.yzx+33.33); return fract((a.x+a.y)*a.z); }
 float n(float2 p){ float2 i=floor(p); float2 f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.);
   return mix(mix(h(i),h(i+float2(1,0)),f.x), mix(h(i+float2(0,1)),h(i+float2(1,1)),f.x), f.y); }
 float3 blob(float3 col, float2 p, float2 at, float r, float3 c){ float d=length((p-at)*float2(1.,1./1.3)); return mix(col,c,1.-smoothstep(0.,r,d)); }
@@ -82,20 +91,19 @@ half4 main(float2 xy){
   col += (q.x*r.y - .25) * .08;
   float2 a = (p - float2(0., 1.))*float2(.75, 1.25);
   col = mix(col, k0, .75*(1.-smoothstep(.15, 1.05, length(a))));
+  col += (h(xy) - .5) / 255.;
   return half4(half3(col), 1.);
 }
 """
 
-/** Seconds of light movement, at the web card's speed and about 30 frames a second. */
+/** Seconds of light movement, at the web card's speed and every frame. */
 @Composable
 private fun lightClock(seed: Float): State<Float> = produceState(seed, seed) {
     var last = 0L
     while (true) {
         withFrameMillis { now ->
-            if (now - last >= 32) {
-                if (last != 0L) value += minOf(now - last, 64L) / 1000f * 3f
-                last = now
-            }
+            if (last != 0L) value += minOf(now - last, 64L) / 1000f * 3f
+            last = now
         }
     }
 }
@@ -119,10 +127,43 @@ private fun cardLight(palette: List<Color>, seed: Float): Modifier {
             drawRect(brush)
         }
     } else Modifier.drawBehind {
-        // Before Android 13: the same colours, with the bright band drifting
-        val shift = kotlin.math.sin(time.value * 0.23f) * size.width * 0.3f
-        drawRect(Brush.linearGradient(palette + palette.reversed(), Offset(shift, 0f), Offset(size.width + shift, size.height)))
+        // Before Android 13: soft pools of the same colours, drifting
+        val t = time.value
+        drawRect(palette[1])
+        fun pool(color: Color, x: Float, y: Float, r: Float) {
+            val at = Offset(x * size.width, y * size.height)
+            drawRect(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), at, r * size.width))
+        }
+        pool(palette[4], 0.65f + 0.3f * sin(t * 0.13f), 0.8f + 0.15f * sin(t * 0.2f), 0.7f)
+        pool(palette[3], 0.75f + 0.25f * sin(t * 0.17f), 0.15f * cos(t * 0.21f), 0.6f)
+        pool(palette[0], 0.05f + 0.12f * sin(t * 0.19f), 1f, 0.9f)
+        pool(palette[2], 0.4f + 0.3f * cos(t * 0.15f), 0.3f, 0.5f)
     }
+}
+
+/** The web card's white glass: a diagonal sheen inside a bright hairline. */
+private fun Modifier.glass(shape: RoundedCornerShape) = this
+    .clip(shape)
+    .background(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.32f), Color.White.copy(alpha = 0.1f))))
+    .border(0.75.dp, Color.White.copy(alpha = 0.8f), shape)
+
+// Fixed seed, built once: 2px grains tiled across every card
+private val noise by lazy {
+    val random = java.util.Random(3)
+    val pixels = IntArray(256 * 256)
+    for (y in 0 until 256 step 2) for (x in 0 until 256 step 2) {
+        val v = 128 + (random.nextGaussian() * 45).toInt().coerceIn(-127, 127)
+        val c = android.graphics.Color.rgb(v, v, v)
+        pixels[y * 256 + x] = c; pixels[y * 256 + x + 1] = c
+        pixels[(y + 1) * 256 + x] = c; pixels[(y + 1) * 256 + x + 1] = c
+    }
+    android.graphics.Bitmap.createBitmap(pixels, 256, 256, android.graphics.Bitmap.Config.ARGB_8888).asImageBitmap()
+}
+
+@Composable
+private fun grain(): Modifier {
+    val brush = remember { ShaderBrush(ImageShader(noise, TileMode.Repeated, TileMode.Repeated)) }
+    return Modifier.drawBehind { drawRect(brush, alpha = 0.42f, blendMode = BlendMode.Overlay) }
 }
 
 /** A payment card at its real 1.586:1 proportion. Everything scales with its width. */
@@ -133,18 +174,25 @@ fun WalletCard(card: Card, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier.fillMaxWidth().aspectRatio(1.586f).clip(RoundedCornerShape(18.dp))
             .then(cardLight(palette, 4f + card.id * 9))
+            .then(grain())
             .border(1.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(18.dp))
             .clearAndSetSemantics { contentDescription = "${card.name} card ending ${card.last4}" },
     ) {
         val width = maxWidth
+        val mark = bank?.glass
+        // The bank's mark again, large and faint, running off the edge
+        if (mark != null) Image(
+            painterResource(mark), null,
+            Modifier.align(Alignment.CenterEnd).offset(x = width * 0.12f).size(width * 0.56f), alpha = 0.09f,
+        )
         Column(Modifier.fillMaxSize().padding(width * 0.06f), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (bank != null) Image(
-                    painterResource(bank.logo), null,
-                    Modifier.padding(end = width * 0.025f).size(width * 0.1f).clip(RoundedCornerShape(width * 0.022f))
-                        .background(Color.White).padding(width * 0.008f),
-                )
-                Print(card.name, width * 0.064f, Modifier.weight(1f))
+                if (mark != null) Box(
+                    Modifier.padding(end = width * 0.025f).size(width * 0.11f).glass(RoundedCornerShape(width * 0.028f))
+                        .padding(width * 0.018f),
+                ) { Image(painterResource(mark), null, Modifier.fillMaxSize(), alpha = 0.88f) }
+                val title = if (bank != null && mark == null && !card.name.contains(bank.label, true)) "${bank.label} ${card.name}" else card.name
+                Print(title, width * 0.064f, Modifier.weight(1f))
                 Contactless(width * 0.08f)
             }
             Chip(width * 0.14f)
@@ -215,7 +263,7 @@ private fun NetworkMark(network: String, width: Dp) {
         "visa" -> Print("VISA", width * 0.078f, weight = FontWeight.ExtraBold, style = FontStyle.Italic)
         "rupay" -> Print("RuPay", width * 0.066f, weight = FontWeight.Bold, style = FontStyle.Italic)
         "amex" -> Box(
-            Modifier.border(1.dp, Color.White.copy(alpha = 0.8f), RoundedCornerShape(width * 0.02f))
+            Modifier.glass(RoundedCornerShape(width * 0.02f))
                 .padding(horizontal = width * 0.02f, vertical = width * 0.012f),
         ) { Print("AMEX", width * 0.04f, weight = FontWeight.Bold) }
     }

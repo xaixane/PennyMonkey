@@ -1,169 +1,265 @@
 package app.pennymonkey
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
-/** This month at a glance: the web app's figures, cashflow chart, budgets and top categories. */
+private val VIEWS = listOf("Where it went", "Cashflow", "Day by day", "Budgets", "Paid from", "Money in", "6 months")
+private val dayName = DateTimeFormatter.ofPattern("d MMM")
+private val monthTitle = DateTimeFormatter.ofPattern("MMMM yyyy")
+private val monthShort = DateTimeFormatter.ofPattern("MMM")
+
+/** One chart at a time, chosen from the strip or swiped to. Nothing scrolls. */
 @Composable
 fun DashboardScreen(store: Store, onEditBudgets: () -> Unit) {
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val pager = rememberPagerState { VIEWS.size }
+    val strip = rememberLazyListState()
+    var back by rememberSaveable { mutableIntStateOf(0) }
+    val month = YearMonth.now().minusMonths(back.toLong())
     val data = store.data
-    val month = YearMonth.now()
-    val current = data.txs.filter { YearMonth.from(it.time()) == month }
-    val previous = data.txs.filter { YearMonth.from(it.time()) == month.minusMonths(1) }
-    val received = current.filter { it.isIn }.sumOf { it.amount }
-    val spent = current.filter { !it.isIn }.sumOf { it.amount }
-    val net = received - spent
-    var mode by rememberSaveable { mutableStateOf("total") }
-    var side by rememberSaveable { mutableStateOf("out") }
+    val txs = data.txs.filter { YearMonth.from(it.time()) == month }
 
-    fun versus(now: Long, isIn: Boolean): String {
-        val pct = change(now, previous.filter { it.isIn == isIn }.sumOf { it.amount }) ?: return ""
-        return (if (pct >= 0) "+" else "") + "$pct% on last month"
-    }
+    LaunchedEffect(pager.currentPage) { strip.animateScrollToItem(maxOf(0, pager.currentPage - 1)) }
 
-    Column(Modifier.verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize()) {
         Title("Dashboard")
-        Figures(
-            Triple("Received", Money.format(received), In),
-            Triple("Spent", Money.format(spent), Out),
-            Triple("Saved", if (received > 0) "${(net * 100 / received).coerceIn(0, 100)}%" else "0%", Ink),
-        )
-        Text(
-            listOf(
-                versus(received, true).let { if (it.isEmpty()) "" else "Received $it. " },
-                versus(spent, false).let { if (it.isEmpty()) "" else "Spent $it. " },
-                "Net " + Money.format(net),
-            ).joinToString(""),
-            color = Muted, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-        )
-
-        Section("Cashflow")
-        Segmented(listOf("total" to "Total", "daily" to "Daily"), mode, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { mode = it }
-        val days = LocalDate.now().dayOfMonth
-        fun series(isIn: Boolean) =
-            dailySeries(current.filter { it.isIn == isIn }.map { it.time().dayOfMonth to it.amount }, days, mode == "total")
-        CashflowChart(series(true), series(false), month)
-
-        val budgeted = data.categories.filter { it.budget != null }
-        val byCategory = current.filter { !it.isIn }.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amount } }
-        Section("Budgets", "Edit", onEditBudgets)
-        if (budgeted.isEmpty()) Empty("No budgets yet. Add them in Settings.")
-        else {
-            val limit = budgeted.sumOf { it.budget ?: 0L }
-            val used = budgeted.sumOf { byCategory[it.id] ?: 0L }
-            Figures(
-                Triple("Total budget", Money.format(limit), Ink),
-                Triple("Spent", Money.format(used), Ink),
-                Triple(if (used > limit) "Over" else "Left", Money.format(kotlin.math.abs(limit - used)), if (used > limit) Out else Ink),
-            )
-            budgeted.forEach { c ->
-                val use = byCategory[c.id] ?: 0L
-                val budget = c.budget ?: 0L
-                val over = use > budget
-                Meter(
-                    c.name,
-                    if (over) "Over by " + Money.format(use - budget) else Money.format(budget - use) + " left",
-                    if (budget > 0) use.toFloat() / budget else 0f,
-                    if (over) Out else Ink,
-                )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ view.tap(); back++ }) { Text("Previous") }
+            Text(month.format(monthTitle), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            TextButton({ view.tap(); back-- }, enabled = back > 0) { Text("Next") }
+        }
+        LazyRow(state = strip, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(VIEWS) { i, name -> Chip(name, pager.currentPage == i) { scope.launch { pager.animateScrollToPage(i) } } }
+        }
+        HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
+            Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+                val out = txs.filter { !it.isIn }
+                val days = if (back == 0) LocalDate.now().dayOfMonth else month.lengthOfMonth()
+                fun series(isIn: Boolean, total: Boolean) =
+                    dailySeries(txs.filter { it.isIn == isIn }.map { it.time().dayOfMonth to it.amount }, days, total)
+                when (page) {
+                    0 -> Donut("Spent", out.groupBy { tx -> data.categories.find { it.id == tx.categoryId }?.name ?: "Uncategorised" }.totals())
+                    1 -> CashChart(series(true, true), series(false, true), month, bars = false)
+                    2 -> CashChart(series(true, false), series(false, false), month, bars = true)
+                    3 -> BudgetChart(data.categories, out, onEditBudgets)
+                    4 -> Donut("Paid", out.groupBy { tx -> data.cards.find { it.id == tx.cardId }?.name ?: "Cash or no card" }.totals())
+                    5 -> Donut("Received", txs.filter { it.isIn }.groupBy { it.note.ifEmpty { "No note" } }.totals())
+                    else -> MonthsChart(data.txs, YearMonth.now())
+                }
             }
         }
-
-        Section("Top categories")
-        Segmented(listOf("out" to "Spent", "in" to "Received"), side, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) { side = it }
-        val groups = current.filter { it.isIn == (side == "in") }
-            .groupBy { tx -> data.categories.find { it.id == tx.categoryId }?.name ?: if (tx.isIn) "Money in" else "Uncategorised" }
-            .map { (name, list) -> name to list.sumOf { it.amount } }
-            .sortedByDescending { it.second }
-        val total = groups.sumOf { it.second }
-        if (total == 0L) Empty("Nothing this month yet.")
-        groups.forEachIndexed { rank, (name, amount) ->
-            val share = amount.toFloat() / total
-            // Colour follows rank, stepping down in grey
-            Meter(name, Money.format(amount) + ", " + (share * 100).toInt() + "%", share, Ink.copy(alpha = maxOf(0.35f, 1f - rank * 0.15f)))
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
+private fun Map<String, List<Tx>>.totals() = map { (name, list) -> name to list.sumOf { it.amount } }
+
+/** Ink, then the card metals: enough to tell slices apart without bringing in bright hues. */
 @Composable
-private fun Meter(label: String, figure: String, fraction: Float, color: androidx.compose.ui.graphics.Color) {
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, fontSize = 14.sp)
-            Text(figure, fontSize = 14.sp)
+private fun sliceColors() = listOf(Ink, Color(0xFFC9A47A), Color(0xFF7E9E8A), Color(0xFF8C6F52), Color(0xFF9A9AA4), Color(0xFF55555E))
+
+@Composable
+private fun Donut(label: String, groups: List<Pair<String, Long>>) {
+    val slices = topSlices(groups, 5)
+    if (slices.isEmpty()) return Empty("Nothing recorded for this month.")
+    val total = slices.sumOf { it.second }
+    val colors = sliceColors()
+    var picked by remember(slices) { mutableStateOf<Int?>(null) }
+    val grow = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, tween(700)) }
+    val shown = picked?.let(slices::getOrNull)
+
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "$label pie chart" }) {
+                val d = minOf(size.width, size.height) - 36.dp.toPx()
+                if (d <= 0) return@Canvas
+                var start = -90f
+                slices.forEachIndexed { i, (_, amount) ->
+                    val sweep = 360f * amount / total
+                    val width = if (picked == i) 34.dp.toPx() else 26.dp.toPx()
+                    drawArc(
+                        colors[i], start, maxOf(0.5f, sweep - if (slices.size > 1) 2f else 0f) * grow.value, useCenter = false,
+                        topLeft = Offset((size.width - d) / 2, (size.height - d) / 2), size = Size(d, d), style = Stroke(width),
+                    )
+                    start += sweep
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(shown?.first ?: label, color = Muted, fontSize = 13.sp, maxLines = 1)
+                Text(Money.format(shown?.second ?: total), fontSize = 26.sp)
+            }
         }
-        Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(6.dp).background(Raised, RoundedCornerShape(3.dp))) {
-            Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight().background(color, RoundedCornerShape(3.dp)))
+        slices.forEachIndexed { i, (name, amount) ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 36.dp).clickable { picked = if (picked == i) null else i },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(12.dp).background(colors[i], CircleShape))
+                Text(name, Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 14.sp, maxLines = 1)
+                Text("${amount * 100 / total}%", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
+                Text(Money.format(amount), fontSize = 14.sp)
+            }
         }
     }
 }
 
-/** Received and spent by day. Tap to read a day's figures. */
+/** Received and spent by day, as running-total lines or as paired bars. Tap to read a day. */
 @Composable
-private fun CashflowChart(received: List<Long>, spent: List<Long>, month: YearMonth) {
+private fun CashChart(received: List<Long>, spent: List<Long>, month: YearMonth, bars: Boolean) {
     var picked by remember(received, spent) { mutableStateOf<Int?>(null) }
     val top = maxOf(received.maxOrNull() ?: 0, spent.maxOrNull() ?: 0, 1)
-    val day = DateTimeFormatter.ofPattern("d MMM")
-    val at = picked ?: (received.size - 1)
+    val at = (picked ?: (received.size - 1)).coerceIn(0, received.size - 1)
     val green = In
     val red = Out
     val grid = Line
     val guide = Muted
 
-    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(month.atDay(at + 1).format(day), fontSize = 13.sp, color = Muted)
-            Text("In " + Money.format(received[at]), fontSize = 13.sp, color = green)
-            Text("Out " + Money.format(spent[at]), fontSize = 13.sp, color = red)
+    Column(Modifier.fillMaxSize()) {
+        Text(month.atDay(at + 1).format(dayName), color = Muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Text("In " + Money.format(received[at]), fontSize = 20.sp, color = green)
+            Text("Out " + Money.format(spent[at]), fontSize = 20.sp, color = red)
         }
-        Text("Scale top " + Money.format(top), fontSize = 11.sp, color = Muted)
         Canvas(
-            Modifier.fillMaxWidth().height(180.dp).padding(vertical = 8.dp)
-                .semantics { contentDescription = "Cashflow chart for this month" }
+            Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)
+                .semantics { contentDescription = if (bars) "Daily bar chart" else "Running total line chart" }
                 .pointerInput(received.size) {
-                    detectTapGestures { tap ->
-                        picked = (tap.x / size.width * (received.size - 1)).plus(0.5f).toInt().coerceIn(0, received.size - 1)
-                    }
+                    detectTapGestures { tap -> picked = (tap.x / size.width * received.size).toInt().coerceIn(0, received.size - 1) }
                 },
         ) {
-            for (i in 0..3) drawLine(grid, Offset(0f, size.height * i / 3), Offset(size.width, size.height * i / 3), 1.dp.toPx())
-            fun x(i: Int) = if (received.size == 1) size.width / 2 else size.width * i / (received.size - 1)
+            for (i in 0..4) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), 1.dp.toPx())
+            val slot = size.width / received.size
+            fun x(i: Int) = slot * (i + 0.5f)
             fun y(v: Long) = size.height * (1f - v.toFloat() / top)
-            for ((values, color) in listOf(received to green, spent to red)) {
-                val path = Path()
-                values.forEachIndexed { i, v -> if (i == 0) path.moveTo(x(i), y(v)) else path.lineTo(x(i), y(v)) }
-                drawPath(path, color, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                drawCircle(color, 4.dp.toPx(), Offset(x(at), y(values[at])))
-            }
             picked?.let { drawLine(guide, Offset(x(it), 0f), Offset(x(it), size.height), 1.dp.toPx()) }
+            for ((values, color) in listOf(received to green, spent to red)) {
+                val side = if (color == green) -1 else 1
+                if (bars) {
+                    val w = minOf(slot * 0.38f, 14.dp.toPx())
+                    values.forEachIndexed { i, v ->
+                        if (v > 0) drawRoundRect(color, Offset(x(i) + side * w / 2 - w / 2, y(v)), Size(w, size.height - y(v)), CornerRadius(w / 3))
+                    }
+                } else {
+                    val line = Path()
+                    values.forEachIndexed { i, v -> if (i == 0) line.moveTo(x(i), y(v)) else line.lineTo(x(i), y(v)) }
+                    val fill = Path().apply { addPath(line); lineTo(x(values.size - 1), size.height); lineTo(x(0), size.height); close() }
+                    drawPath(fill, color.copy(alpha = 0.12f))
+                    drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawCircle(color, 5.dp.toPx(), Offset(x(at), y(values[at])))
+                }
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(month.atDay(1).format(day), fontSize = 11.sp, color = Muted)
-            Text(month.atDay(received.size).format(day), fontSize = 11.sp, color = Muted)
+            Text(month.atDay(1).format(dayName), fontSize = 11.sp, color = Muted)
+            Text("Top " + Money.format(top), fontSize = 11.sp, color = Muted)
+            Text(month.atDay(received.size).format(dayName), fontSize = 11.sp, color = Muted)
+        }
+    }
+}
+
+/** Spending against each budget: the track is the limit, the bar is what has gone. */
+@Composable
+private fun BudgetChart(categories: List<Category>, out: List<Tx>, onEdit: () -> Unit) {
+    val spent = out.groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amount } }
+    val rows = categories.filter { it.budget != null }
+        .sortedByDescending { (spent[it.id] ?: 0L).toDouble() / (it.budget ?: 1L) }.take(8)
+
+    Column(Modifier.fillMaxSize()) {
+        if (rows.isEmpty()) Empty("No budgets yet.")
+        rows.forEach { c ->
+            val used = spent[c.id] ?: 0L
+            val budget = c.budget ?: 1L
+            val over = used > budget
+            val color = if (over) Out else Ink
+            val track = Raised
+            Column(Modifier.weight(1f, fill = false).padding(vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(c.name, fontSize = 14.sp, maxLines = 1)
+                    Text(Money.format(used) + " of " + Money.format(budget), fontSize = 13.sp, color = if (over) Out else Muted)
+                }
+                Canvas(Modifier.padding(top = 6.dp).fillMaxWidth().height(12.dp)) {
+                    drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
+                    val w = size.width * (used.toFloat() / budget).coerceIn(0f, 1f)
+                    if (w > 0) drawRoundRect(color, size = Size(maxOf(w, size.height), size.height), cornerRadius = CornerRadius(size.height / 2))
+                }
+            }
+        }
+        TextButton(onEdit) { Text("Edit budgets") }
+    }
+}
+
+@Composable
+private fun MonthsChart(all: List<Tx>, now: YearMonth) {
+    val months = (5 downTo 0).map { now.minusMonths(it.toLong()) }
+    val totals = months.map { m ->
+        val txs = all.filter { YearMonth.from(it.time()) == m }
+        txs.filter { it.isIn }.sumOf { it.amount } to txs.filter { !it.isIn }.sumOf { it.amount }
+    }
+    var picked by remember { mutableIntStateOf(5) }
+    val top = maxOf(totals.maxOf { maxOf(it.first, it.second) }, 1)
+    val green = In
+    val red = Out
+    val grid = Line
+
+    Column(Modifier.fillMaxSize()) {
+        Text(months[picked].format(monthTitle), color = Muted, fontSize = 13.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Text("In " + Money.format(totals[picked].first), fontSize = 20.sp, color = green)
+            Text("Out " + Money.format(totals[picked].second), fontSize = 20.sp, color = red)
+        }
+        Canvas(
+            Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp)
+                .semantics { contentDescription = "Six month bar chart" }
+                .pointerInput(Unit) { detectTapGestures { picked = (it.x / size.width * 6).toInt().coerceIn(0, 5) } },
+        ) {
+            for (i in 0..4) drawLine(grid, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), 1.dp.toPx())
+            val slot = size.width / 6
+            val w = slot * 0.3f
+            totals.forEachIndexed { i, (received, spent) ->
+                val alpha = if (i == picked) 1f else 0.45f
+                listOf(received to green, spent to red).forEachIndexed { k, (v, color) ->
+                    val h = size.height * v / top
+                    drawRoundRect(color.copy(alpha = alpha), Offset(slot * i + slot * 0.18f + k * (w + 4.dp.toPx()), size.height - h), Size(w, h), CornerRadius(6.dp.toPx()))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            months.forEach { Text(it.format(monthShort), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp, color = Muted) }
         }
     }
 }

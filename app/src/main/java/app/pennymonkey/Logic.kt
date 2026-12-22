@@ -21,6 +21,13 @@ fun dailySeries(entries: List<Pair<Int, Long>>, days: Int, cumulative: Boolean):
 /** Percentage change, or null when there is nothing to compare with. */
 fun change(now: Long, before: Long): Int? = if (before <= 0) null else ((now - before) * 100 / before).toInt()
 
+/** The biggest [keep] groups, with the rest folded into "Other". */
+fun topSlices(groups: List<Pair<String, Long>>, keep: Int): List<Pair<String, Long>> {
+    val sorted = groups.filter { it.second > 0 }.sortedByDescending { it.second }
+    if (sorted.size <= keep + 1) return sorted
+    return sorted.take(keep) + ("Other" to sorted.drop(keep).sumOf { it.second })
+}
+
 /** A CSV field. Text that a spreadsheet would run as a formula gets a leading quote mark. */
 fun csvCell(value: String): String {
     val safe = if (value.isNotEmpty() && value[0] in "=+-@\t\r") "'$value" else value

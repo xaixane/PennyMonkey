@@ -69,4 +69,10 @@ class LogicTest {
         assertEquals("\"a,\"\"b\"\"\"", csvCell("a,\"b\""))
         assertEquals("'=1+1", csvCell("=1+1"))
     }
+
+    @Test fun foldsSmallSlices() {
+        val groups = listOf("a" to 1L, "b" to 5L, "c" to 3L, "d" to 2L, "e" to 0L)
+        assertEquals(listOf("b" to 5L, "c" to 3L, "Other" to 3L), topSlices(groups, 2))
+        assertEquals(listOf("b" to 5L, "c" to 3L, "d" to 2L, "a" to 1L), topSlices(groups, 3))
+    }
 }

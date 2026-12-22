@@ -10,13 +10,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 private val TABS = listOf(
-    "Add" to R.drawable.ic_add, "Dashboard" to R.drawable.ic_budgets, "Activity" to R.drawable.ic_activity,
+    "Dashboard" to R.drawable.ic_budgets, "Activity" to R.drawable.ic_activity, "Add" to R.drawable.ic_add,
     "Cards" to R.drawable.ic_cards, "Settings" to R.drawable.ic_settings,
 )
 
@@ -36,30 +33,18 @@ class MainActivity : ComponentActivity() {
         val store = Store.get(this)
         setContent {
             AppTheme {
-                var tab by rememberSaveable { mutableIntStateOf(0) }
-                val view = LocalView.current
+                var tab by rememberSaveable { mutableIntStateOf(2) }
                 Scaffold(
-                    bottomBar = {
-                        NavigationBar(containerColor = Bg) {
-                            TABS.forEachIndexed { i, (label, icon) ->
-                                NavigationBarItem(
-                                    selected = tab == i,
-                                    onClick = { view.tap(); tab = i },
-                                    icon = { Icon(painterResource(icon), contentDescription = null) },
-                                    label = { Text(label, maxLines = 1, fontSize = 11.sp) },
-                                )
-                            }
-                        }
-                    },
+                    bottomBar = { GooBar(TABS, tab) { tab = it } },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                         when (tab) {
-                            0 -> Column(Modifier.fillMaxSize()) {
+                            0 -> DashboardScreen(store) { tab = 4 }
+                            1 -> ActivityScreen(store)
+                            2 -> Column(Modifier.fillMaxSize()) {
                                 Title("Add Money")
                                 AddForm(store, Modifier.weight(1f).padding(bottom = 8.dp), fillHeight = true)
                             }
-                            1 -> DashboardScreen(store) { tab = 4 }
-                            2 -> ActivityScreen(store)
                             3 -> CardsScreen(store)
                             else -> SettingsScreen(store)
                         }
