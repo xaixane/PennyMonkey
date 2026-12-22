@@ -21,6 +21,22 @@ import androidx.compose.ui.unit.dp
 
 /** The sheet that hovers over whatever is on screen. Saving or tapping outside closes it. */
 class QuickAddActivity : ComponentActivity() {
+    companion object {
+        /** Lets the shake listener tell whether the pop-up really appeared. */
+        var visible = false
+            private set
+    }
+
+    override fun onResume() {
+        super.onResume()
+        visible = true
+    }
+
+    override fun onPause() {
+        visible = false
+        super.onPause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)

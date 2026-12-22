@@ -38,6 +38,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 private val VIEWS = listOf("Where it went", "Cashflow", "Day by day", "Budgets", "Paid from", "Money in", "6 months")
+private val VIEW_ICONS = listOf("shopping", "interest", "chart", "coin", "card", "salary", "calendar")
 private val dayName = DateTimeFormatter.ofPattern("d MMM")
 private val monthTitle = DateTimeFormatter.ofPattern("MMMM yyyy")
 private val monthShort = DateTimeFormatter.ofPattern("MMM")
@@ -64,7 +65,7 @@ fun DashboardScreen(store: Store, onEditBudgets: () -> Unit) {
             TextButton({ view.tap(); back-- }, enabled = back > 0) { Text("Next") }
         }
         LazyRow(state = strip, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(VIEWS) { i, name -> Chip(name, pager.currentPage == i) { scope.launch { pager.animateScrollToPage(i) } } }
+            itemsIndexed(VIEWS) { i, name -> Chip(name, pager.currentPage == i, leading = { Glyph(VIEW_ICONS[i], 20.dp) }) { scope.launch { pager.animateScrollToPage(i) } } }
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
             Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
@@ -73,12 +74,12 @@ fun DashboardScreen(store: Store, onEditBudgets: () -> Unit) {
                 fun series(isIn: Boolean, total: Boolean) =
                     dailySeries(txs.filter { it.isIn == isIn }.map { it.time().dayOfMonth to it.amount }, days, total)
                 when (page) {
-                    0 -> Donut("Spent", out.groupBy { tx -> data.categories.find { it.id == tx.categoryId }?.name ?: "Uncategorised" }.totals())
+                    0 -> Donut("Spent", { name -> data.categories.find { it.name == name }?.glyph ?: "other" }, out.groupBy { tx -> data.categories.find { it.id == tx.categoryId }?.name ?: "Uncategorised" }.totals())
                     1 -> CashChart(series(true, true), series(false, true), month, bars = false)
                     2 -> CashChart(series(true, false), series(false, false), month, bars = true)
                     3 -> BudgetChart(data.categories, out, onEditBudgets)
-                    4 -> Donut("Paid", out.groupBy { tx -> data.cards.find { it.id == tx.cardId }?.name ?: "Cash or no card" }.totals())
-                    5 -> Donut("Received", txs.filter { it.isIn }.groupBy { tx -> data.categories.find { it.id == tx.categoryId }?.name ?: "Uncategorised" }.totals())
+                    4 -> Donut("Paid", { name -> if (data.cards.any { it.name == name }) "card" else "coin" }, out.groupBy { tx -> data.cards.find { it.id == tx.cardId }?.name ?: "Cash or no card" }.totals())
+                    5 -> Donut("Received", { name -> data.categories.find { it.name == name }?.glyph ?: "other" }, txs.filter { it.isIn }.groupBy { tx -> data.categories.find { it.id == tx.categoryId }?.name ?: "Uncategorised" }.totals())
                     else -> MonthsChart(data.txs, YearMonth.now())
                 }
             }
@@ -93,7 +94,7 @@ private fun Map<String, List<Tx>>.totals() = map { (name, list) -> name to list.
 private fun sliceColors() = listOf(Ink, Color(0xFFC9A47A), Color(0xFF7E9E8A), Color(0xFF8C6F52), Color(0xFF9A9AA4), Color(0xFF55555E))
 
 @Composable
-private fun Donut(label: String, groups: List<Pair<String, Long>>) {
+private fun Donut(label: String, icon: (String) -> String, groups: List<Pair<String, Long>>) {
     val slices = topSlices(groups, 5)
     if (slices.isEmpty()) return Empty("Nothing recorded for this month.")
     val total = slices.sumOf { it.second }
@@ -133,7 +134,8 @@ private fun Donut(label: String, groups: List<Pair<String, Long>>) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(12.dp).background(colors[i], CircleShape))
-                Text(name, Modifier.weight(1f).padding(horizontal = 10.dp), fontSize = 14.sp, maxLines = 1)
+                Glyph(icon(name), 22.dp, Modifier.padding(start = 10.dp))
+                Text(name, Modifier.weight(1f).padding(horizontal = 8.dp), fontSize = 14.sp, maxLines = 1)
                 Text("${amount * 100 / total}%", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
                 Text(Money.format(amount), fontSize = 14.sp)
             }
@@ -217,8 +219,9 @@ private fun BudgetChart(categories: List<Category>, out: List<Tx>, onEdit: () ->
             val color = if (over) Out else Ink
             val track = Raised
             Column(Modifier.weight(1f, fill = false).padding(vertical = 4.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(c.name, fontSize = 14.sp, maxLines = 1)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(c.glyph, 22.dp, Modifier.padding(end = 8.dp))
+                    Text(c.name, Modifier.weight(1f), fontSize = 14.sp, maxLines = 1)
                     Text(Money.format(used) + " of " + Money.format(budget), fontSize = 13.sp, color = if (over) Out else Muted)
                 }
                 Canvas(Modifier.padding(top = 6.dp).fillMaxWidth().height(12.dp)) {

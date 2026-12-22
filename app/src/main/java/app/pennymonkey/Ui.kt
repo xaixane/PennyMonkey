@@ -1,5 +1,10 @@
 package app.pennymonkey
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.app.Activity
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -69,6 +74,11 @@ fun View.tap() { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
 fun View.confirm() { performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
 fun View.reject() { performHapticFeedback(HapticFeedbackConstants.REJECT) }
 
+class Chrome(val settings: () -> Unit, val menu: () -> Unit)
+
+/** Set on the main screens only; sheets and dialogs get a plain title. */
+val LocalChrome = compositionLocalOf<Chrome?> { null }
+
 /** A selectable chip with a touch target of at least 48dp. */
 @Composable
 fun Chip(text: String, on: Boolean, leading: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
@@ -87,9 +97,23 @@ fun Chip(text: String, on: Boolean, leading: (@Composable () -> Unit)? = null, o
 @Composable
 fun Title(text: String, action: String? = null, onAction: () -> Unit = {}) {
     val view = LocalView.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 24.sp, modifier = Modifier.weight(1f))
+    val chrome = LocalChrome.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = if (chrome == null) 20.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (chrome != null) IconButton(onClick = { view.tap(); chrome.settings() }, modifier = Modifier.semantics { contentDescription = "Settings" }) {
+            Glyph("gear", 28.dp)
+        }
+        Text(text, fontSize = 22.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = if (chrome == null) 0.dp else 4.dp))
         if (action != null) TextButton(onClick = { view.tap(); onAction() }) { Text(action) }
+        // Three bars: the one mark everyone already reads as a menu
+        if (chrome != null) IconButton(onClick = { view.tap(); chrome.menu() }, modifier = Modifier.semantics { contentDescription = "Menu" }) {
+            val ink = Ink
+            Canvas(Modifier.size(22.dp)) {
+                for (i in 1..3) drawLine(ink, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), 2.5.dp.toPx(), StrokeCap.Round)
+            }
+        }
     }
 }
 
@@ -105,11 +129,12 @@ fun Section(text: String, action: String? = null, onAction: () -> Unit = {}) {
 
 /** One ruled row: title and detail on the left, a figure on the right. */
 @Composable
-fun Entry(title: String, detail: String, figure: String, tone: Color = Ink, onClick: () -> Unit, below: @Composable () -> Unit = {}) {
+fun Entry(title: String, detail: String, figure: String, tone: Color = Ink, icon: String? = null, onClick: () -> Unit, below: @Composable () -> Unit = {}) {
     val view = LocalView.current
     Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { view.tap(); onClick() }) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) Glyph(icon, 32.dp, Modifier.padding(end = 14.dp))
                 Column(Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(title, fontSize = 16.sp)
                     if (detail.isNotEmpty()) Text(detail, fontSize = 13.sp, color = Muted)

@@ -123,7 +123,7 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
                     if (hint != null) Text(hint.orEmpty(), color = Muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
                     OutlinedTextField(
                         value = note, onValueChange = { note = it.take(120) }, singleLine = true,
-                        placeholder = { Text("Note (optional)") }, shape = Corner, modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text("Note (optional)") }, leadingIcon = { Glyph("memo", 24.dp) }, shape = Corner, modifier = Modifier.fillMaxWidth(),
                     )
                     // The system keyboard takes the keypad's place while a note is being typed
                     if (!typing) Column(if (fillHeight) Modifier.weight(1f) else Modifier) {
@@ -152,7 +152,7 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
 
                 Step.DIRECTION -> Column(page, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
                     listOf(Triple(false, "Money out", "Debit"), Triple(true, "Money in", "Credit")).forEach { (dir, title, detail) ->
-                        Tile(title, detail, Modifier.fillMaxWidth().height(96.dp), tone = if (dir) In else Out) {
+                        Tile(title, detail, Modifier.fillMaxWidth().height(104.dp), tone = if (dir) In else Out, leading = { ArrowDisc(dir, 64.dp) }) {
                             view.tap()
                             if (dir != isIn) categoryId = null
                             isIn = dir
@@ -167,7 +167,10 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
                     (options + null).chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { c ->
-                                Tile(c?.name ?: "New category", null, Modifier.weight(1f).height(64.dp), selected = c != null && c.id == categoryId) {
+                                Tile(
+                                    c?.name ?: "New category", null, Modifier.weight(1f).height(68.dp), selected = c != null && c.id == categoryId,
+                                    leading = { Glyph(c?.glyph ?: "add", 34.dp) },
+                                ) {
                                     if (c == null) { view.tap(); newCategory = true } else chooseCategory(c.id)
                                 }
                             }
@@ -185,6 +188,7 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
                         }
                     }
                     OutlinedButton(onClick = { record(null) }, shape = Corner, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+                        Glyph("coin", 24.dp, Modifier.padding(end = 8.dp))
                         Text("Cash or no card")
                     }
                 }
@@ -199,15 +203,18 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
 @Composable
 private fun Tile(
     title: String, detail: String?, modifier: Modifier, tone: androidx.compose.ui.graphics.Color = Ink,
-    selected: Boolean = false, onClick: () -> Unit,
+    selected: Boolean = false, leading: @Composable () -> Unit = {}, onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick, modifier = modifier, shape = Corner, color = Raised,
         border = BorderStroke(1.dp, if (selected) Ink else Line),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.Center) {
-            Text(title, fontSize = if (detail == null) 15.sp else 20.sp, color = tone, maxLines = 2)
-            if (detail != null) Text(detail, fontSize = 13.sp, color = Muted)
+        Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            leading()
+            Column {
+                Text(title, fontSize = if (detail == null) 15.sp else 20.sp, color = tone, maxLines = 2)
+                if (detail != null) Text(detail, fontSize = 13.sp, color = Muted)
+            }
         }
     }
 }

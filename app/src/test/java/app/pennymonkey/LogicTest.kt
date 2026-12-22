@@ -75,4 +75,20 @@ class LogicTest {
         assertEquals(listOf("b" to 5L, "c" to 3L, "Other" to 3L), topSlices(groups, 2))
         assertEquals(listOf("b" to 5L, "c" to 3L, "d" to 2L, "a" to 1L), topSlices(groups, 3))
     }
+
+    @Test fun picksIconsByWholeWords() {
+        assertEquals("groceries", iconFor("Groceries"))
+        assertEquals("transport", iconFor("Car loan"))
+        assertEquals("other", iconFor("Carpet"))
+        assertEquals("interest", iconFor("Investments"))
+    }
+
+    @Test fun sortsEntries() {
+        val a = Tx(1, 500, false, null, null, "", 10)
+        val b = Tx(2, 100, false, null, null, "", 20)
+        val name = { t: Tx -> if (t.id == 1L) "Food" else "bills" }
+        assertEquals(listOf(b, a), sortTxs(listOf(a, b), Sort.NEWEST, name))
+        assertEquals(listOf(a, b), sortTxs(listOf(a, b), Sort.HIGHEST, name))
+        assertEquals(listOf(b, a), sortTxs(listOf(a, b), Sort.CATEGORY, name))
+    }
 }

@@ -12,7 +12,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
 
-data class Category(val id: Long, val name: String, val budget: Long?, val isIn: Boolean = false)
+data class Category(val id: Long, val name: String, val budget: Long?, val isIn: Boolean = false, val icon: String = "") {
+    val glyph get() = icon.ifEmpty { iconFor(name) }
+}
 data class Card(
     val id: Long, val name: String, val last4: String, val opening: Long, val balance: Long,
     val bank: String = "", val network: String = "", val holder: String = "", val expiry: String = "",
@@ -27,14 +29,14 @@ data class Snapshot(
     val txs: List<Tx> = emptyList(), val rules: List<Rule> = emptyList(),
 )
 
-private const val VERSION = 3
+private const val VERSION = 4
 
 val STARTER_OUT = listOf("Food", "Groceries", "Transport", "Rent", "Bills", "Shopping", "Health", "Entertainment", "Travel", "Education")
 val STARTER_IN = listOf("Salary", "Freelance", "Refund", "Gift", "Interest")
 
 // Parents before children, so a restore never points at a missing row
 private val TABLES = listOf(
-    "category" to listOf("id", "name", "budget", "is_in"),
+    "category" to listOf("id", "name", "budget", "is_in", "icon"),
     "card" to listOf("id", "name", "last4", "opening", "bank", "network", "holder", "expiry"),
     "tx" to listOf("id", "amount", "is_in", "category_id", "card_id", "note", "at"),
     "recurring" to listOf("id", "name", "amount", "is_in", "category_id", "card_id", "weekly", "anchor_day", "next_day"),
@@ -80,6 +82,7 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "p
                 )
             }
         }
+        if (oldVersion < 4) db.execSQL("ALTER TABLE category ADD COLUMN icon TEXT NOT NULL DEFAULT ''")
     }
 
     private fun <T> read(sql: String, row: (Cursor) -> T): List<T> =
@@ -89,8 +92,8 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "p
 
     private fun reload() {
         data = Snapshot(
-            categories = read("SELECT id, name, budget, is_in FROM category ORDER BY id") {
-                Category(it.getLong(0), it.getString(1), it.longOrNull(2), it.getInt(3) == 1)
+            categories = read("SELECT id, name, budget, is_in, icon FROM category ORDER BY id") {
+                Category(it.getLong(0), it.getString(1), it.longOrNull(2), it.getInt(3) == 1, it.getString(4))
             },
             cards = read(
                 "SELECT id, name, last4, opening, opening + COALESCE((SELECT SUM(CASE is_in WHEN 1 THEN amount ELSE -amount END) " +
@@ -120,8 +123,12 @@ class Store private constructor(context: Context) : SQLiteOpenHelper(context, "p
         reload()
     }
 
-    fun saveCategory(id: Long?, name: String, budget: Long?, isIn: Boolean) =
-        save("category", id, ContentValues().apply { put("name", name); put("budget", budget); put("is_in", if (isIn) 1 else 0) })
+    fun saveCategory(id: Long?, name: String, budget: Long?, isIn: Boolean, icon: String) =
+        save("category", id, ContentValues().apply {
+            put("name", name); put("budget", budget); put("is_in", if (isIn) 1 else 0); put("icon", icon)
+        })
+
+    fun updateTx(tx: Tx) = save("tx", tx.id, txValues(tx.amount, tx.isIn, tx.categoryId, tx.cardId, tx.note, tx.at))
 
     /** [balance] is what the card holds now; the opening figure is worked back from it. */
     fun saveCard(id: Long?, name: String, last4: String, balance: Long, bank: String, network: String, holder: String, expiry: String) {

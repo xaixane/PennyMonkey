@@ -1,5 +1,6 @@
 package app.pennymonkey
 
+import kotlinx.coroutines.delay
 import android.Manifest
 import android.app.DatePickerDialog
 import android.app.StatusBarManager
@@ -57,24 +58,38 @@ private fun Context.write(uri: Uri, text: String) {
     toast(if (ok) "Saved" else "Could not write that file")
 }
 
-private val PAGES = listOf(
-    Triple("appearance", "Appearance", "Light, dark or follow the phone"),
-    Triple("categories", "Categories and budgets", "Spending and income categories"),
-    Triple("recurring", "Autopay and autocredit", "Entries that repeat"),
-    Triple("data", "Data", "Export, back up and restore"),
-    Triple("keypad", "Keypad", "Vibration and sound"),
-    Triple("quick", "Quick add", "Shake, back tap and Quick Settings"),
+class Page(val key: String, val title: String, val detail: String, val icon: String)
+
+val PAGES = listOf(
+    Page("appearance", "Appearance", "Light, dark or follow the phone", "look"),
+    Page("categories", "Categories and budgets", "Spending and income categories", "folders"),
+    Page("recurring", "Autopay and autocredit", "Entries that repeat", "repeat"),
+    Page("data", "Data", "Export, back up and restore", "disk"),
+    Page("keypad", "Keypad", "Vibration and sound", "keypad"),
+    Page("quick", "Quick add", "Shake, back tap and Quick Settings", "quick"),
 )
 
+/** Spending and income categories, used by the Categories tab and by Settings. */
 @Composable
-fun SettingsScreen(store: Store) {
+fun CategoryList(store: Store) {
+    var editing by remember { mutableStateOf<Category?>(null) }
+    var adding by remember { mutableStateOf<Boolean?>(null) }
+    listOf(false to "Spending", true to "Income").forEach { (isIn, heading) ->
+        Section(heading, "Add") { adding = isIn }
+        HorizontalDivider(color = Line)
+        store.data.categories.filter { it.isIn == isIn }.forEach { c ->
+            Entry(c.name, "", if (isIn) "" else c.budget?.let(Money::format) ?: "No budget", icon = c.glyph, onClick = { editing = c })
+        }
+    }
+    adding?.let { CategoryDialog(store, null, it) { adding = null } }
+    editing?.let { CategoryDialog(store, it) { editing = null } }
+}
+
+@Composable
+fun SettingsScreen(store: Store, page: String, onPage: (String) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     val data = store.data
-    var category by remember { mutableStateOf<Category?>(null) }
-    var newCategory by remember { mutableStateOf(false) }
-    var addingIn by remember { mutableStateOf(false) }
-    var page by rememberSaveable { mutableStateOf("") }
     var rule by remember { mutableStateOf<Rule?>(null) }
     var newRule by remember { mutableStateOf(false) }
     var restoreFrom by remember { mutableStateOf<Uri?>(null) }
@@ -88,27 +103,24 @@ fun SettingsScreen(store: Store) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { restoreFrom = it }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
-    BackHandler(page.isNotEmpty()) { page = "" }
+    BackHandler { if (page.isEmpty()) onClose() else onPage("") }
 
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        if (page.isEmpty()) Title("Settings") else Title(PAGES.first { it.first == page }.second, "Back") { page = "" }
+        if (page.isEmpty()) Title("Settings", "Done", onClose) else Title(PAGES.first { it.key == page }.title, "Back") { onPage("") }
         HorizontalDivider(color = Line)
 
         when (page) {
-            "" -> PAGES.forEach { (key, title, detail) -> Setting(title, detail) { page = key } }
+            "" -> {
+                PAGES.forEach { p -> Setting(p.title, p.detail, p.icon) { onPage(p.key) } }
+                Text("Icons by Microsoft Fluent Emoji and Icons8 (icons8.com)", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(20.dp))
+            }
 
             "appearance" -> Segmented(
                 listOf("light" to "Light", "dark" to "Dark", "system" to "System"), Prefs.theme,
                 Modifier.fillMaxWidth().padding(16.dp),
             ) { Prefs.setTheme(context, it) }
 
-            "categories" -> listOf(false to "Spending", true to "Income").forEach { (isIn, heading) ->
-                Section(heading, "Add") { addingIn = isIn; newCategory = true }
-                HorizontalDivider(color = Line)
-                data.categories.filter { it.isIn == isIn }.forEach { c ->
-                    Entry(c.name, "", if (isIn) "" else c.budget?.let(Money::format) ?: "No budget", onClick = { category = c })
-                }
-            }
+            "categories" -> CategoryList(store)
 
             "recurring" -> {
                 Section("Entries", "Add") {
@@ -120,17 +132,18 @@ fun SettingsScreen(store: Store) {
                 data.rules.forEach { r ->
                     Entry(
                         r.name, (if (r.weekly) "Weekly" else "Monthly") + ", next " + r.next.format(date),
-                        (if (r.isIn) "+" else "-") + Money.format(r.amount), if (r.isIn) In else Out, onClick = { rule = r },
+                        (if (r.isIn) "+" else "-") + Money.format(r.amount), if (r.isIn) In else Out,
+                        icon = data.categories.find { it.id == r.categoryId }?.glyph ?: "repeat", onClick = { rule = r },
                     )
                 }
             }
 
             "data" -> {
-                Setting("Export to CSV", "A spreadsheet of every entry") { exportCsv.launch("pennymonkey-${LocalDate.now()}.csv") }
-                Setting("Back up", "Everything, in one file. Not encrypted, so keep it somewhere private.") {
+                Setting("Export to CSV", "A spreadsheet of every entry", "chart") { exportCsv.launch("pennymonkey-${LocalDate.now()}.csv") }
+                Setting("Back up", "Everything, in one file. Not encrypted, so keep it somewhere private.", "disk") {
                     backup.launch("pennymonkey-${LocalDate.now()}.json")
                 }
-                Setting("Restore", "Replaces what is on this phone with a backup") { pick.launch(arrayOf("*/*")) }
+                Setting("Restore", "Replaces what is on this phone with a backup", "folders") { pick.launch(arrayOf("*/*")) }
             }
 
             "keypad" -> {
@@ -143,8 +156,6 @@ fun SettingsScreen(store: Store) {
         Spacer(Modifier.height(24.dp))
     }
 
-    if (newCategory) CategoryDialog(store, null, addingIn) { newCategory = false }
-    category?.let { CategoryDialog(store, it) { category = null } }
     if (newRule) RuleDialog(store, null) { newRule = false }
     rule?.let { RuleDialog(store, it) { rule = null } }
     restoreFrom?.let { uri ->
@@ -168,7 +179,7 @@ fun SettingsScreen(store: Store) {
 }
 
 @Composable
-private fun Setting(title: String, detail: String, onClick: () -> Unit) = Entry(title, detail, "", onClick = onClick)
+private fun Setting(title: String, detail: String, icon: String, onClick: () -> Unit) = Entry(title, detail, "", icon = icon, onClick = onClick)
 
 @Composable
 private fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) {
@@ -263,16 +274,29 @@ private fun QuickAccess() {
         else { ShakeService.setOn(context, false); shake = false }
     }
     if (shake) {
+        Section("How hard to shake")
+        Segmented(
+            listOf("light" to "Light", "medium" to "Medium", "firm" to "Firm"), Prefs.strength,
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        ) { Prefs.setStrength(context, it); ShakeService.setOn(context, true) }
+        var report by remember { mutableStateOf("") }
+        LaunchedEffect(Unit) {
+            while (true) {
+                report = ShakeService.report(context)
+                delay(500)
+            }
+        }
+        Text(report, color = Muted, fontSize = 13.sp, modifier = Modifier.padding(20.dp))
         Setting(
             if (unrestricted) "Battery: unrestricted" else "Stop the phone closing it",
             if (unrestricted) (if (listening) "Listening now" else "Reopen the app to restart listening")
-            else "Tap and allow, so shake still works after the app is closed",
+            else "Tap and allow, so shake still works after the app is closed", "power",
         ) {
             if (!unrestricted) context.startActivity(
                 Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, "package:${context.packageName}".toUri())
             )
         }
-        Setting("Still not opening?", "Turn on Autostart and background pop-ups for PennyMonkey here") {
+        Setting("Still not opening?", "Turn on Autostart and background pop-ups for PennyMonkey here", "gear") {
             context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()))
         }
     }

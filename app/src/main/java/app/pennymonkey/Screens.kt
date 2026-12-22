@@ -1,5 +1,9 @@
 package app.pennymonkey
 
+import android.app.DatePickerDialog
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import java.time.LocalDate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -26,14 +30,18 @@ import java.time.format.DateTimeFormatter
 fun Tx.time() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
 private val dateTime = DateTimeFormatter.ofPattern("d MMM, h:mm a")
 private val monthName = DateTimeFormatter.ofPattern("MMMM yyyy")
+private val fullDate = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy")
 
 @Composable
 fun ActivityScreen(store: Store) {
     val data = store.data
     var month by remember { mutableStateOf(YearMonth.now()) }
-    var removing by remember { mutableStateOf<Tx?>(null) }
-    val txs = data.txs.filter { YearMonth.from(it.time()) == month }
+    var sort by rememberSaveable { mutableStateOf(Sort.NEWEST) }
+    var editing by remember { mutableStateOf<Tx?>(null) }
     val view = LocalView.current
+    fun category(tx: Tx) = data.categories.find { it.id == tx.categoryId }
+    val inMonth = data.txs.filter { YearMonth.from(it.time()) == month }
+    val txs = sortTxs(inMonth, sort) { category(it)?.name ?: "" }
 
     Column {
         Title("Activity")
@@ -42,36 +50,90 @@ fun ActivityScreen(store: Store) {
             Text(month.format(monthName), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             TextButton({ view.tap(); month = month.plusMonths(1) }, enabled = month < YearMonth.now()) { Text("Next") }
         }
-        val received = txs.filter { it.isIn }.sumOf { it.amount }
-        val spentNow = txs.filter { !it.isIn }.sumOf { it.amount }
+        val received = inMonth.filter { it.isIn }.sumOf { it.amount }
+        val spent = inMonth.filter { !it.isIn }.sumOf { it.amount }
         Figures(
             Triple("Money in", Money.format(received), In),
-            Triple("Money out", Money.format(spentNow), Out),
-            Triple("Saved", Money.format(received - spentNow), if (received < spentNow) Out else Ink),
+            Triple("Money out", Money.format(spent), Out),
+            Triple("Saved", Money.format(received - spent), if (received < spent) Out else Ink),
         )
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(Sort.entries) { s -> Chip(s.label, sort == s) { sort = s } }
+        }
         if (txs.isEmpty()) Empty("Nothing recorded this month.")
         LazyColumn {
             items(txs, key = { it.id }) { tx ->
-                val category = data.categories.find { it.id == tx.categoryId }?.name ?: if (tx.isIn) "Money in" else "Uncategorised"
+                val found = category(tx)
+                val name = found?.name ?: if (tx.isIn) "Money in" else "Uncategorised"
                 val card = data.cards.find { it.id == tx.cardId }?.name
                 Entry(
-                    title = tx.note.ifEmpty { category },
-                    detail = listOfNotNull(category.takeIf { tx.note.isNotEmpty() }, card, tx.time().format(dateTime)).joinToString(" · "),
+                    title = tx.note.ifEmpty { name },
+                    detail = listOfNotNull(name.takeIf { tx.note.isNotEmpty() }, card, tx.time().format(dateTime)).joinToString(", "),
                     figure = (if (tx.isIn) "+" else "-") + Money.format(tx.amount),
                     tone = if (tx.isIn) In else Out,
-                    onClick = { removing = tx },
+                    icon = found?.glyph ?: "other",
+                    onClick = { editing = tx },
                 )
             }
         }
     }
-    removing?.let { tx ->
-        AlertDialog(
-            onDismissRequest = { removing = null },
-            title = { Text("Delete this entry?") },
-            text = { Text(Money.format(tx.amount) + if (tx.note.isEmpty()) "" else " · ${tx.note}") },
-            confirmButton = { TextButton({ view.confirm(); store.deleteTx(tx.id); removing = null }) { Text("Delete", color = Out) } },
-            dismissButton = { TextButton({ removing = null }) { Text("Cancel") } },
-        )
+    editing?.let { TxDialog(store, it) { editing = null } }
+}
+
+/** Change anything about an entry, including when it happened. */
+@Composable
+private fun TxDialog(store: Store, tx: Tx, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val data = store.data
+    var amount by remember { mutableStateOf(plain(tx.amount)) }
+    var isIn by remember { mutableStateOf(tx.isIn) }
+    var categoryId by remember { mutableStateOf(tx.categoryId) }
+    var cardId by remember { mutableStateOf(tx.cardId) }
+    var note by remember { mutableStateOf(tx.note) }
+    var date by remember { mutableStateOf(tx.time().toLocalDate()) }
+    val parsed = Money.parse(amount)
+
+    Editor(
+        title = "Edit entry",
+        valid = parsed != null && parsed > 0,
+        onSave = {
+            // The time of day is kept; only the date can be moved
+            val at = date.atTime(tx.time().toLocalTime()).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val kept = data.categories.find { it.id == categoryId && it.isIn == isIn }?.id
+            store.updateTx(Tx(tx.id, parsed!!, isIn, kept, cardId, note.trim(), at))
+        },
+        onDelete = { store.deleteTx(tx.id) },
+        deleteHint = "Press again to delete this entry.",
+        onClose = onClose,
+    ) {
+        Segmented(listOf("out" to "Money out", "in" to "Money in"), if (isIn) "in" else "out", Modifier.fillMaxWidth()) { isIn = it == "in" }
+        Field(amount, "Amount", KeyboardType.Decimal) { amount = it }
+        OutlinedButton(
+            onClick = {
+                DatePickerDialog(context, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) }, date.year, date.monthValue - 1, date.dayOfMonth)
+                    .apply { datePicker.maxDate = System.currentTimeMillis() }
+                    .show()
+            },
+            shape = Corner, modifier = Modifier.fillMaxWidth(),
+        ) {
+            Glyph("calendar", 22.dp, Modifier.padding(end = 8.dp))
+            Text(date.format(fullDate))
+        }
+        Text("Category", color = Muted)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(data.categories.filter { it.isIn == isIn }) { c ->
+                Chip(c.name, categoryId == c.id, leading = { Glyph(c.glyph, 20.dp) }) { categoryId = if (categoryId == c.id) null else c.id }
+            }
+        }
+        if (data.cards.isNotEmpty()) {
+            Text("Card", color = Muted)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(data.cards) { c ->
+                    Chip("${c.name} ${c.last4}", cardId == c.id, leading = { Glyph("card", 20.dp) }) { cardId = if (cardId == c.id) null else c.id }
+                }
+            }
+        }
+        Field(note, "Note") { note = it.take(120) }
     }
 }
 
@@ -112,6 +174,7 @@ fun Field(value: String, label: String, keyboard: KeyboardType = KeyboardType.Te
 @Composable
 fun Editor(
     title: String, valid: Boolean, onSave: () -> Unit, onDelete: (() -> Unit)?, onClose: () -> Unit,
+    deleteHint: String = "Press again to delete. Entries are kept.",
     fields: @Composable ColumnScope.() -> Unit,
 ) {
     val view = LocalView.current
@@ -123,7 +186,8 @@ fun Editor(
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 fields()
                 if (onDelete != null) TextButton({ if (sure) { view.confirm(); onDelete(); onClose() } else { view.reject(); sure = true } }) {
-                    Text(if (sure) "Press again to delete. Entries are kept." else "Delete", color = Out)
+                    Glyph("trash", 20.dp, Modifier.padding(end = 6.dp))
+                    Text(if (sure) deleteHint else "Delete", color = Out)
                 }
             }
         },
@@ -138,6 +202,8 @@ fun CategoryDialog(store: Store, category: Category?, startIn: Boolean = false, 
     var budget by remember { mutableStateOf(category?.budget?.let(::plain) ?: "") }
     val isIn = category?.isIn ?: startIn
     val parsed = Money.parse(budget)
+    var icon by remember { mutableStateOf(category?.icon ?: "") }
+    val shown = icon.ifEmpty { iconFor(name) }
     Editor(
         title = when {
             category != null -> "Edit category"
@@ -145,11 +211,15 @@ fun CategoryDialog(store: Store, category: Category?, startIn: Boolean = false, 
             else -> "New spending category"
         },
         valid = name.isNotBlank() && (budget.isBlank() || (parsed != null && parsed > 0)),
-        onSave = { store.saveCategory(category?.id, name.trim(), if (isIn) null else parsed, isIn) },
+        onSave = { store.saveCategory(category?.id, name.trim(), if (isIn) null else parsed, isIn, icon) },
         onDelete = category?.let { { store.deleteCategory(it.id) } },
         onClose = onClose,
     ) {
         Field(name, "Name") { name = it.take(30) }
+        Text("Icon", color = Muted)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(CATEGORY_ICONS) { key -> Chip("", shown == key, leading = { Glyph(key, 28.dp) }) { icon = key } }
+        }
         if (!isIn) Field(budget, "Monthly budget (optional)", KeyboardType.Decimal) { budget = it }
     }
 }

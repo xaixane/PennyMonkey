@@ -17,6 +17,17 @@ object Prefs {
     var sound by mutableStateOf(true)
         private set
 
+    var strength by mutableStateOf("medium")
+        private set
+
+    fun shakeThreshold(context: Context) = when (store(context).getString("strength", "medium")) {
+        "light" -> 1.7f
+        "firm" -> 2.6f
+        else -> 2.1f
+    }
+
+    fun setStrength(context: Context, value: String) { strength = value; store(context).edit().putString("strength", value).apply() }
+
     private fun store(context: Context) = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     fun load(context: Context) {
@@ -24,6 +35,7 @@ object Prefs {
         theme = p.getString("theme", "dark") ?: "dark"
         vibrate = p.getBoolean("vibrate", true)
         sound = p.getBoolean("sound", true)
+        strength = p.getString("strength", "medium") ?: "medium"
     }
 
     fun setTheme(context: Context, value: String) { theme = value; store(context).edit().putString("theme", value).apply() }

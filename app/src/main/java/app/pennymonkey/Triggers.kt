@@ -1,5 +1,10 @@
 package app.pennymonkey
 
+import android.os.Handler
+import android.os.Looper
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import android.app.*
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -37,7 +42,8 @@ class QuickTile : TileService() {
 
 /** Listens for a shake while the screen is on. Opening over other apps needs the overlay permission. */
 class ShakeService : Service(), SensorEventListener {
-    private val detector = ShakeDetector()
+    private var detector = ShakeDetector()
+    private val handler = Handler(Looper.getMainLooper())
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
 
     private val screen = object : BroadcastReceiver() {
@@ -66,7 +72,36 @@ class ShakeService : Service(), SensorEventListener {
         running = true
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        detector = ShakeDetector(Prefs.shakeThreshold(this))
+        return START_STICKY
+    }
+
+    private fun note(outcome: String) = getSharedPreferences("settings", MODE_PRIVATE).edit()
+        .putString("last_shake", LocalTime.now().format(DateTimeFormatter.ofPattern("h:mm:ss a")) + ": " + outcome).apply()
+
+    /** The phone can refuse to open a screen from the background without saying so, so check. */
+    private fun openOrNotify() {
+        startActivity(quickAdd(this))
+        handler.postDelayed({
+            if (QuickAddActivity.visible) note("opened the pop-up") else {
+                note("detected, but the phone blocked the pop-up")
+                val manager = getSystemService(NotificationManager::class.java)
+                manager.createNotificationChannel(NotificationChannel("tap", "Tap to add", NotificationManager.IMPORTANCE_HIGH))
+                manager.notify(
+                    2,
+                    Notification.Builder(this, "tap")
+                        .setSmallIcon(R.drawable.ic_rupee)
+                        .setContentTitle("Add money")
+                        .setContentText("Your phone blocked the pop-up. Tap to open it.")
+                        .setContentIntent(PendingIntent.getActivity(this, 2, quickAdd(this), PendingIntent.FLAG_IMMUTABLE))
+                        .setAutoCancel(true)
+                        .setTimeoutAfter(20_000)
+                        .build(),
+                )
+            }
+        }, 1200)
+    }
 
     override fun onDestroy() {
         running = false
@@ -81,16 +116,29 @@ class ShakeService : Service(), SensorEventListener {
     override fun onSensorChanged(event: SensorEvent) {
         val (x, y, z) = event.values
         val g = sqrt(x * x + y * y + z * z) / SensorManager.GRAVITY_EARTH
+        if (g > strongest) strongest = g
         if (!detector.onSample(g, SystemClock.elapsedRealtime())) return
-        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked || !Settings.canDrawOverlays(this)) return
+        if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) return note("detected while locked, so ignored")
+        if (!Settings.canDrawOverlays(this)) return note("detected, but \"Display over other apps\" is off")
         getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
-        startActivity(quickAdd(this))
+        openOrNotify()
     }
 
     companion object {
         /** True while the listener is alive in this process. */
         var running = false
             private set
+
+        /** The hardest movement felt since the listener started, in g. */
+        var strongest = 0f
+            private set
+
+        fun report(context: Context): String {
+            val last = prefs(context).getString("last_shake", null) ?: "none yet"
+            return (if (running) "Listening" else "Not listening") +
+                ". Strongest movement felt: " + String.format(Locale.US, "%.1f", strongest) + " g, needs " +
+                Prefs.shakeThreshold(context) + " g twice.\nLast shake: " + last
+        }
 
         private fun prefs(context: Context) = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         fun isOn(context: Context) = prefs(context).getBoolean("shake", false) && Settings.canDrawOverlays(context)

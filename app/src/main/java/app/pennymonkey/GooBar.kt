@@ -1,11 +1,13 @@
 package app.pennymonkey
 
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -90,9 +92,11 @@ fun GooBar(items: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Uni
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    Icon(
-                        painterResource(icon), null, tint = if (on) Ink else Muted,
-                        modifier = Modifier.size(24.dp).graphicsLayer { translationY = lift * 3.dp.toPx(); scaleX = 1f + lift * 0.14f; scaleY = 1f + lift * 0.14f },
+                    Image(
+                        painterResource(icon), null,
+                        colorFilter = if (on) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
+                        alpha = if (on) 1f else 0.6f,
+                        modifier = Modifier.size(26.dp).graphicsLayer { translationY = lift * 3.dp.toPx(); scaleX = 1f + lift * 0.14f; scaleY = 1f + lift * 0.14f },
                     )
                     Text(label, fontSize = 10.sp, color = if (on) Ink else Muted, maxLines = 1)
                     Box(Modifier.size(4.dp), contentAlignment = Alignment.Center) {

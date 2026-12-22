@@ -33,3 +33,33 @@ fun csvCell(value: String): String {
     val safe = if (value.isNotEmpty() && value[0] in "=+-@\t\r") "'$value" else value
     return if (safe.any { it in ",\"\n\r" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
 }
+
+private val ICON_WORDS = listOf(
+    "groceries" to "grocer|supermarket|vegetable", "coffee" to "coffee|cafe|tea", "food" to "food|dining|restaurant|lunch|dinner",
+    "pizza" to "pizza|snack|swiggy|zomato", "fuel" to "fuel|petrol|diesel", "transport" to "transport|car|cab|auto|uber|bus|metro",
+    "rent" to "rent|home|house", "power" to "electric|power", "water" to "water", "phone" to "phone|mobile|recharge|internet",
+    "bills" to "bill|utility|utilities|emi", "clothes" to "cloth|apparel", "shopping" to "shop", "health" to "health|medic|doctor|pharma",
+    "sport" to "gym|sport|fitness", "game" to "game", "music" to "music", "fun" to "entertain|movie|fun|netflix",
+    "travel" to "travel|trip|flight|holiday", "education" to "educat|school|college|course|fees", "book" to "book",
+    "pet" to "pet|dog|cat", "baby" to "baby|kid|child", "repair" to "repair|service|maintenance", "love" to "donat|charity",
+    "salary" to "salary|payroll|wage", "freelance" to "freelance|client|consult", "refund" to "refund|cashback|reimburse",
+    "gift" to "gift|bonus", "interest" to "interest|dividend|invest|sip|stock", "bank" to "bank|loan", "coin" to "cash|saving",
+)
+
+/** The icon that fits a category name, by whole-word start, so "Carpet" is not a car. */
+fun iconFor(name: String): String {
+    val words = name.lowercase().split(Regex("[^a-z]+"))
+    return ICON_WORDS.firstOrNull { (_, stems) ->
+        stems.split('|').any { stem -> words.any { it == stem || (stem.length > 3 && it.startsWith(stem)) } }
+    }?.first ?: "other"
+}
+
+enum class Sort(val label: String) { NEWEST("Newest"), OLDEST("Oldest"), HIGHEST("Highest"), LOWEST("Lowest"), CATEGORY("Category") }
+
+fun sortTxs(txs: List<Tx>, sort: Sort, category: (Tx) -> String): List<Tx> = when (sort) {
+    Sort.NEWEST -> txs.sortedByDescending { it.at }
+    Sort.OLDEST -> txs.sortedBy { it.at }
+    Sort.HIGHEST -> txs.sortedByDescending { it.amount }
+    Sort.LOWEST -> txs.sortedBy { it.amount }
+    Sort.CATEGORY -> txs.sortedWith(compareBy<Tx> { category(it).lowercase() }.thenByDescending { it.at })
+}
