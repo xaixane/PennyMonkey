@@ -25,6 +25,7 @@ class QuickAddActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
+        Prefs.load(this)
         val store = Store.get(this)
         setContent {
             AppTheme {

@@ -13,17 +13,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 private val TABS = listOf(
-    "Add" to R.drawable.ic_add, "Activity" to R.drawable.ic_activity, "Budgets" to R.drawable.ic_budgets,
-    "Cards" to R.drawable.ic_cards, "Quick" to R.drawable.ic_quick,
+    "Add" to R.drawable.ic_add, "Dashboard" to R.drawable.ic_budgets, "Activity" to R.drawable.ic_activity,
+    "Cards" to R.drawable.ic_cards, "Settings" to R.drawable.ic_settings,
 )
 
 class MainActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // Catch up on anything due, and revive the shake listener if the phone killed it
+        Recurring.run(this)
+        if (ShakeService.isOn(this)) ShakeService.setOn(this, true)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(bars, bars)
+        Prefs.load(this)
         val store = Store.get(this)
         setContent {
             AppTheme {
@@ -37,7 +46,7 @@ class MainActivity : ComponentActivity() {
                                     selected = tab == i,
                                     onClick = { view.tap(); tab = i },
                                     icon = { Icon(painterResource(icon), contentDescription = null) },
-                                    label = { Text(label) },
+                                    label = { Text(label, maxLines = 1, fontSize = 11.sp) },
                                 )
                             }
                         }
@@ -49,10 +58,10 @@ class MainActivity : ComponentActivity() {
                                 Title("Add Money")
                                 AddForm(store, Modifier.weight(1f).padding(bottom = 8.dp), fillHeight = true)
                             }
-                            1 -> ActivityScreen(store)
-                            2 -> BudgetsScreen(store)
+                            1 -> DashboardScreen(store) { tab = 4 }
+                            2 -> ActivityScreen(store)
                             3 -> CardsScreen(store)
-                            else -> QuickAccessScreen()
+                            else -> SettingsScreen(store)
                         }
                     }
                 }

@@ -2,6 +2,7 @@ package app.pennymonkey
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.time.LocalDate
 
 class LogicTest {
     @Test fun formatsIndianGrouping() {
@@ -45,5 +46,27 @@ class LogicTest {
         assertFalse(d.onSample(3f, 1500)) // cooling down
         assertFalse(d.onSample(3f, 4000))
         assertFalse(d.onSample(3f, 6000)) // too far apart
+    }
+
+    @Test fun monthlyRulesKeepTheirDay() {
+        val jan = LocalDate.of(2027, 1, 31)
+        val feb = nextDue(jan, false, 31)
+        assertEquals(LocalDate.of(2027, 2, 28), feb)
+        assertEquals(LocalDate.of(2027, 3, 31), nextDue(feb, false, 31))
+        assertEquals(LocalDate.of(2027, 2, 7), nextDue(jan, true, 31))
+    }
+
+    @Test fun buildsDailySeries() {
+        val entries = listOf(1 to 100L, 3 to 50L, 3 to 25L, 9 to 1L)
+        assertEquals(listOf(100L, 0L, 75L), dailySeries(entries, 3, false))
+        assertEquals(listOf(100L, 100L, 175L), dailySeries(entries, 3, true))
+        assertNull(change(5, 0))
+        assertEquals(-50, change(5, 10))
+    }
+
+    @Test fun csvCellsAreSafe() {
+        assertEquals("Tea", csvCell("Tea"))
+        assertEquals("\"a,\"\"b\"\"\"", csvCell("a,\"b\""))
+        assertEquals("'=1+1", csvCell("=1+1"))
     }
 }

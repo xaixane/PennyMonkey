@@ -1,10 +1,10 @@
 package app.pennymonkey
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -13,9 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,7 +23,7 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private fun Tx.time() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
+fun Tx.time() = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault())
 private val dateTime = DateTimeFormatter.ofPattern("d MMM, h:mm a")
 private val monthName = DateTimeFormatter.ofPattern("MMMM yyyy")
 
@@ -77,54 +76,6 @@ fun ActivityScreen(store: Store) {
 }
 
 @Composable
-fun BudgetsScreen(store: Store) {
-    val data = store.data
-    var editing by remember { mutableStateOf<Category?>(null) }
-    var adding by remember { mutableStateOf(false) }
-    val spent = data.txs.filter { !it.isIn && YearMonth.from(it.time()) == YearMonth.now() }
-        .groupBy { it.categoryId }.mapValues { e -> e.value.sumOf { it.amount } }
-
-    Column {
-        Title("Budgets", "Add category") { adding = true }
-        val budgeted = data.categories.filter { it.budget != null }
-        val limit = budgeted.sumOf { it.budget ?: 0L }
-        val used = budgeted.sumOf { spent[it.id] ?: 0L }
-        if (limit > 0) Figures(
-            Triple("Budgeted", Money.format(limit), Ink),
-            Triple("Spent", Money.format(used), Ink),
-            Triple(if (used > limit) "Over" else "Left", Money.format(kotlin.math.abs(limit - used)), if (used > limit) Out else Ink),
-        ) else HorizontalDivider(color = Line)
-        if (data.categories.isEmpty()) Empty("No categories yet. Add one, then set its monthly budget.")
-        LazyColumn {
-            items(data.categories, key = { it.id }) { c ->
-                val used = spent[c.id] ?: 0
-                val budget = c.budget
-                val over = budget != null && used > budget
-                Entry(
-                    title = c.name,
-                    detail = when {
-                        budget == null -> "No budget set"
-                        over -> "Over by " + Money.format(used - budget)
-                        else -> Money.format(budget - used) + " left of " + Money.format(budget)
-                    },
-                    figure = Money.format(used),
-                    tone = if (over) Out else Ink,
-                    onClick = { editing = c },
-                ) {
-                    if (budget != null) LinearProgressIndicator(
-                        progress = { (used.toFloat() / budget).coerceIn(0f, 1f) },
-                        color = if (over) Out else Ink, trackColor = Raised, drawStopIndicator = {},
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                    )
-                }
-            }
-        }
-    }
-    if (adding) CategoryDialog(store, null) { adding = false }
-    editing?.let { CategoryDialog(store, it) { editing = null } }
-}
-
-@Composable
 fun CardsScreen(store: Store) {
     val data = store.data
     var editing by remember { mutableStateOf<Card?>(null) }
@@ -133,24 +84,15 @@ fun CardsScreen(store: Store) {
 
     Column {
         Title("Cards", "Add card") { adding = true }
-        if (data.cards.isEmpty()) Empty("No cards yet. Only a name, the last 4 digits and the balance are stored.")
+        if (data.cards.isEmpty()) Empty("No cards yet. Only the last 4 digits are ever stored, never the full number.")
         else Text("Total " + Money.format(data.cards.sumOf { it.balance }), color = Muted, modifier = Modifier.padding(horizontal = 20.dp))
-        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             items(data.cards, key = { it.id }) { c ->
-                Surface(
-                    color = Color.Transparent, shape = Corner, border = BorderStroke(1.dp, Line),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(1.586f).clickable { view.tap(); editing = c },
-                ) {
-                    Column(
-                        Modifier.fillMaxSize().background(cardFace(c.id)).padding(20.dp),
-                        verticalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(c.name, fontSize = 18.sp)
-                        Text("•••• •••• •••• " + c.last4, color = Muted, fontSize = 18.sp)
-                        Column {
-                            Text("Balance", color = Muted, fontSize = 13.sp)
-                            Text(Money.format(c.balance), fontSize = 28.sp)
-                        }
+                Column(Modifier.clickable(onClickLabel = "Edit ${c.name}") { view.tap(); editing = c }) {
+                    WalletCard(c)
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Balance", color = Muted)
+                        Text(Money.format(c.balance), fontSize = 18.sp)
                     }
                 }
             }
@@ -160,25 +102,15 @@ fun CardsScreen(store: Store) {
     editing?.let { CardDialog(store, it) { editing = null } }
 }
 
-// The web wallet's palettes: metals and warm darks, no accent hue
-private val faces = listOf(
-    listOf(Color(0xFF121214), Color(0xFF333338), Color(0xFF4A4A50)), // graphite
-    listOf(Color(0xFF14100C), Color(0xFF40332A), Color(0xFF5F4D3C)), // bronze
-    listOf(Color(0xFF232326), Color(0xFF45454C), Color(0xFF5A5A61)), // titanium
-    listOf(Color(0xFF0B100D), Color(0xFF27362D), Color(0xFF3B5043)), // pine
-)
-
-private fun cardFace(id: Long) = Brush.linearGradient(faces[(id % faces.size).toInt()])
-
-private fun plain(paise: Long) = Money.format(paise).replace("₹", "").replace(",", "")
+fun plain(paise: Long) = Money.format(paise).replace("₹", "").replace(",", "")
 
 @Composable
-private fun Field(value: String, label: String, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) =
+fun Field(value: String, label: String, keyboard: KeyboardType = KeyboardType.Text, onChange: (String) -> Unit) =
     OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = keyboard))
 
 /** Add or edit. Delete sits behind a second press. */
 @Composable
-private fun Editor(
+fun Editor(
     title: String, valid: Boolean, onSave: () -> Unit, onDelete: (() -> Unit)?, onClose: () -> Unit,
     fields: @Composable ColumnScope.() -> Unit,
 ) {
@@ -220,18 +152,37 @@ fun CategoryDialog(store: Store, category: Category?, onClose: () -> Unit) {
 @Composable
 fun CardDialog(store: Store, card: Card?, onClose: () -> Unit) {
     var name by remember { mutableStateOf(card?.name ?: "") }
+    var holder by remember { mutableStateOf(card?.holder ?: "") }
+    var expiry by remember { mutableStateOf(card?.expiry ?: "") }
     var last4 by remember { mutableStateOf(card?.last4 ?: "") }
     var balance by remember { mutableStateOf(card?.balance?.let(::plain) ?: "") }
+    var bank by remember { mutableStateOf(card?.bank ?: "") }
+    var network by remember { mutableStateOf(card?.network ?: "") }
     val parsed = Money.parse(balance)
     Editor(
         title = if (card == null) "New card" else "Edit card",
         valid = name.isNotBlank() && last4.length == 4 && parsed != null,
-        onSave = { store.saveCard(card?.id, name.trim(), last4, parsed!!) },
+        onSave = { store.saveCard(card?.id, name.trim(), last4, parsed!!, bank, network, holder.trim(), expiry.trim()) },
         onDelete = card?.let { { store.deleteCard(it.id) } },
         onClose = onClose,
     ) {
-        Field(name, "Name, for example HDFC debit") { name = it.take(30) }
+        Text("Bank", color = Muted)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(Bank.entries) { b ->
+                Chip(b.label, bank == b.name, leading = { Image(painterResource(b.logo), null, Modifier.size(20.dp)) }) {
+                    bank = if (bank == b.name) "" else b.name
+                    if (name.isBlank()) name = b.label
+                }
+            }
+        }
+        Text("Network", color = Muted)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(NETWORKS) { (key, label) -> Chip(label, network == key) { network = if (network == key) "" else key } }
+        }
+        Field(name, "Card name") { name = it.take(20) }
+        Field(holder, "Name on card (optional)") { holder = it.take(26) }
         Field(last4, "Last 4 digits", KeyboardType.NumberPassword) { v -> last4 = v.filter(Char::isDigit).take(4) }
+        Field(expiry, "Expires, MM/YY (optional)") { v -> expiry = v.filter { it.isDigit() || it == '/' }.take(5) }
         Field(balance, "Current balance", KeyboardType.Text) { balance = it }
     }
 }

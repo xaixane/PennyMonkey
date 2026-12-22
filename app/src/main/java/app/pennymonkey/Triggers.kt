@@ -63,11 +63,13 @@ class ShakeService : Service(), SensorEventListener {
         else startForeground(1, notification)
         registerReceiver(screen, IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })
         listen()
+        running = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = START_STICKY
 
     override fun onDestroy() {
+        running = false
         unregisterReceiver(screen)
         sensors.unregisterListener(this)
         super.onDestroy()
@@ -86,6 +88,10 @@ class ShakeService : Service(), SensorEventListener {
     }
 
     companion object {
+        /** True while the listener is alive in this process. */
+        var running = false
+            private set
+
         private fun prefs(context: Context) = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
         fun isOn(context: Context) = prefs(context).getBoolean("shake", false) && Settings.canDrawOverlays(context)
 
@@ -97,9 +103,10 @@ class ShakeService : Service(), SensorEventListener {
     }
 }
 
-/** Brings shake to add back after a restart or an update. */
+/** Brings shake to add and recurring alarms back after a restart or an update. */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (ShakeService.isOn(context)) ShakeService.setOn(context, true)
+        Recurring.run(context) // alarms do not survive a restart
     }
 }
