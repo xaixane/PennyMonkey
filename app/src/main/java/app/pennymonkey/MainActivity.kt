@@ -6,14 +6,13 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 
 private val TABS = listOf(
     "Add" to R.drawable.ic_add, "Activity" to R.drawable.ic_activity, "Budgets" to R.drawable.ic_budgets,
@@ -46,9 +45,9 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                         when (tab) {
-                            0 -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                            0 -> Column(Modifier.fillMaxSize()) {
                                 Title("Add Money")
-                                AddForm(store)
+                                AddForm(store, Modifier.weight(1f).padding(bottom = 8.dp), fillHeight = true)
                             }
                             1 -> ActivityScreen(store)
                             2 -> BudgetsScreen(store)

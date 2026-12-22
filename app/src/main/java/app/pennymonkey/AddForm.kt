@@ -25,7 +25,7 @@ private val KEYS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0",
 /** Amount, direction, category, card and note on one screen. Used by the Add tab and the quick sheet. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AddForm(store: Store, modifier: Modifier = Modifier, onSaved: () -> Unit = {}) {
+fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = false, onSaved: () -> Unit = {}) {
     val view = LocalView.current
     val focus = LocalFocusManager.current
     var raw by rememberSaveable { mutableStateOf("") }
@@ -65,12 +65,12 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, onSaved: () -> Unit = {
         )
 
         // The system keyboard takes the keypad's place while a note is being typed
-        if (!typing) Column {
+        if (!typing) Column(if (fillHeight) Modifier.weight(1f) else Modifier) {
             KEYS.chunked(3).forEach { row ->
-                Row {
+                Row(if (fillHeight) Modifier.weight(1f) else Modifier) {
                     row.forEach { key ->
                         Box(
-                            Modifier.weight(1f).height(48.dp)
+                            Modifier.weight(1f).then(if (fillHeight) Modifier.fillMaxHeight() else Modifier.height(48.dp))
                                 .clickable(role = Role.Button) { view.tap(); saved = null; raw = Money.press(raw, key) }
                                 .semantics { if (key == "⌫") contentDescription = "Delete" else if (key == ".") contentDescription = "Decimal point" },
                             contentAlignment = Alignment.Center,
