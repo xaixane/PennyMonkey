@@ -133,19 +133,24 @@ fun Editor(
 }
 
 @Composable
-fun CategoryDialog(store: Store, category: Category?, onClose: () -> Unit) {
+fun CategoryDialog(store: Store, category: Category?, startIn: Boolean = false, onClose: () -> Unit) {
     var name by remember { mutableStateOf(category?.name ?: "") }
     var budget by remember { mutableStateOf(category?.budget?.let(::plain) ?: "") }
+    val isIn = category?.isIn ?: startIn
     val parsed = Money.parse(budget)
     Editor(
-        title = if (category == null) "New category" else "Edit category",
+        title = when {
+            category != null -> "Edit category"
+            isIn -> "New income category"
+            else -> "New spending category"
+        },
         valid = name.isNotBlank() && (budget.isBlank() || (parsed != null && parsed > 0)),
-        onSave = { store.saveCategory(category?.id, name.trim(), parsed) },
+        onSave = { store.saveCategory(category?.id, name.trim(), if (isIn) null else parsed, isIn) },
         onDelete = category?.let { { store.deleteCategory(it.id) } },
         onClose = onClose,
     ) {
         Field(name, "Name") { name = it.take(30) }
-        Field(budget, "Monthly budget (optional)", KeyboardType.Decimal) { budget = it }
+        if (!isIn) Field(budget, "Monthly budget (optional)", KeyboardType.Decimal) { budget = it }
     }
 }
 

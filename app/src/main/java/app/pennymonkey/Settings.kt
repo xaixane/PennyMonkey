@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -21,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +57,15 @@ private fun Context.write(uri: Uri, text: String) {
     toast(if (ok) "Saved" else "Could not write that file")
 }
 
+private val PAGES = listOf(
+    Triple("appearance", "Appearance", "Light, dark or follow the phone"),
+    Triple("categories", "Categories and budgets", "Spending and income categories"),
+    Triple("recurring", "Autopay and autocredit", "Entries that repeat"),
+    Triple("data", "Data", "Export, back up and restore"),
+    Triple("keypad", "Keypad", "Vibration and sound"),
+    Triple("quick", "Quick add", "Shake, back tap and Quick Settings"),
+)
+
 @Composable
 fun SettingsScreen(store: Store) {
     val context = LocalContext.current
@@ -62,6 +73,8 @@ fun SettingsScreen(store: Store) {
     val data = store.data
     var category by remember { mutableStateOf<Category?>(null) }
     var newCategory by remember { mutableStateOf(false) }
+    var addingIn by remember { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf("") }
     var rule by remember { mutableStateOf<Rule?>(null) }
     var newRule by remember { mutableStateOf(false) }
     var restoreFrom by remember { mutableStateOf<Uri?>(null) }
@@ -75,51 +88,62 @@ fun SettingsScreen(store: Store) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { restoreFrom = it }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
+    BackHandler(page.isNotEmpty()) { page = "" }
+
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        Title("Settings")
-
-        Section("Appearance")
-        Segmented(
-            listOf("light" to "Light", "dark" to "Dark", "system" to "System"), Prefs.theme,
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        ) { Prefs.setTheme(context, it) }
-
-        Section("Categories and budgets", "Add") { newCategory = true }
+        if (page.isEmpty()) Title("Settings") else Title(PAGES.first { it.first == page }.second, "Back") { page = "" }
         HorizontalDivider(color = Line)
-        if (data.categories.isEmpty()) Empty("No categories yet.")
-        data.categories.forEach { c ->
-            Entry(c.name, "Tap to rename or set a budget", c.budget?.let(Money::format) ?: "No budget", onClick = { category = c })
-        }
 
-        Section("Autopay and autocredit", "Add") {
-            newRule = true
-            if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        HorizontalDivider(color = Line)
-        if (data.rules.isEmpty()) Empty("Rent, subscriptions, salary: recorded for you on the day, with a notification.")
-        data.rules.forEach { r ->
-            Entry(
-                r.name, (if (r.weekly) "Weekly" else "Monthly") + ", next " + r.next.format(date),
-                (if (r.isIn) "+" else "-") + Money.format(r.amount), if (r.isIn) In else Out, onClick = { rule = r },
-            )
-        }
+        when (page) {
+            "" -> PAGES.forEach { (key, title, detail) -> Setting(title, detail) { page = key } }
 
-        Section("Data")
-        Setting("Export to CSV", "A spreadsheet of every entry") { exportCsv.launch("pennymonkey-${LocalDate.now()}.csv") }
-        Setting("Back up", "Everything, in one file. Not encrypted, so keep it somewhere private.") {
-            backup.launch("pennymonkey-${LocalDate.now()}.json")
+            "appearance" -> Segmented(
+                listOf("light" to "Light", "dark" to "Dark", "system" to "System"), Prefs.theme,
+                Modifier.fillMaxWidth().padding(16.dp),
+            ) { Prefs.setTheme(context, it) }
+
+            "categories" -> listOf(false to "Spending", true to "Income").forEach { (isIn, heading) ->
+                Section(heading, "Add") { addingIn = isIn; newCategory = true }
+                HorizontalDivider(color = Line)
+                data.categories.filter { it.isIn == isIn }.forEach { c ->
+                    Entry(c.name, "", if (isIn) "" else c.budget?.let(Money::format) ?: "No budget", onClick = { category = c })
+                }
+            }
+
+            "recurring" -> {
+                Section("Entries", "Add") {
+                    newRule = true
+                    if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                HorizontalDivider(color = Line)
+                if (data.rules.isEmpty()) Empty("Rent, subscriptions, salary: recorded for you on the day, with a notification.")
+                data.rules.forEach { r ->
+                    Entry(
+                        r.name, (if (r.weekly) "Weekly" else "Monthly") + ", next " + r.next.format(date),
+                        (if (r.isIn) "+" else "-") + Money.format(r.amount), if (r.isIn) In else Out, onClick = { rule = r },
+                    )
+                }
+            }
+
+            "data" -> {
+                Setting("Export to CSV", "A spreadsheet of every entry") { exportCsv.launch("pennymonkey-${LocalDate.now()}.csv") }
+                Setting("Back up", "Everything, in one file. Not encrypted, so keep it somewhere private.") {
+                    backup.launch("pennymonkey-${LocalDate.now()}.json")
+                }
+                Setting("Restore", "Replaces what is on this phone with a backup") { pick.launch(arrayOf("*/*")) }
+            }
+
+            "keypad" -> {
+                Toggle("Vibrate on key press", "", Prefs.vibrate) { view.tap(); Prefs.setVibrate(context, it) }
+                Toggle("Key sounds", "Follows your phone's volume", Prefs.sound) { view.tap(); Prefs.setSound(context, it) }
+            }
+
+            else -> QuickAccess()
         }
-        Setting("Restore", "Replaces what is on this phone with a backup") { pick.launch(arrayOf("*/*")) }
-
-        Section("Keypad")
-        Toggle("Vibrate on key press", "", Prefs.vibrate) { view.tap(); Prefs.setVibrate(context, it) }
-        Toggle("Key sounds", "Follows your phone's volume", Prefs.sound) { view.tap(); Prefs.setSound(context, it) }
-
-        QuickAccess()
         Spacer(Modifier.height(24.dp))
     }
 
-    if (newCategory) CategoryDialog(store, null) { newCategory = false }
+    if (newCategory) CategoryDialog(store, null, addingIn) { newCategory = false }
     category?.let { CategoryDialog(store, it) { category = null } }
     if (newRule) RuleDialog(store, null) { newRule = false }
     rule?.let { RuleDialog(store, it) { rule = null } }
@@ -177,7 +201,8 @@ private fun RuleDialog(store: Store, rule: Rule?, onClose: () -> Unit) {
         onSave = {
             // Keep the original day of the month unless the date was changed
             val anchor = if (rule != null && rule.next == next) rule.anchorDay else next.dayOfMonth
-            store.saveRule(Rule(rule?.id ?: 0, name.trim(), parsed!!, isIn, if (isIn) null else categoryId, cardId, weekly, anchor, next))
+            val kept = data.categories.find { it.id == categoryId && it.isIn == isIn }?.id
+            store.saveRule(Rule(rule?.id ?: 0, name.trim(), parsed!!, isIn, kept, cardId, weekly, anchor, next))
             Recurring.run(context)
         },
         onDelete = rule?.let { { store.deleteRule(it.id); Recurring.run(context) } },
@@ -195,8 +220,8 @@ private fun RuleDialog(store: Store, rule: Rule?, onClose: () -> Unit) {
             },
             shape = Corner, modifier = Modifier.fillMaxWidth(),
         ) { Text("Next on " + next.format(date)) }
-        if (!isIn && data.categories.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(data.categories) { c -> Chip(c.name, categoryId == c.id) { categoryId = if (categoryId == c.id) null else c.id } }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(data.categories.filter { it.isIn == isIn }) { c -> Chip(c.name, categoryId == c.id) { categoryId = if (categoryId == c.id) null else c.id } }
         }
         if (data.cards.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(data.cards) { c -> Chip("${c.name} ${c.last4}", cardId == c.id) { cardId = if (cardId == c.id) null else c.id } }
@@ -232,7 +257,6 @@ private fun QuickAccess() {
         else overlay.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
     }
 
-    Section("Quick add")
     Toggle("Shake to add", "Opens the entry sheet over any app. Needs \"Display over other apps\".", shake) { on ->
         view.tap()
         if (on) notify.launch(Manifest.permission.POST_NOTIFICATIONS)

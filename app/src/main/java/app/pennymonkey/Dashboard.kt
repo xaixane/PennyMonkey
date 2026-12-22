@@ -78,7 +78,7 @@ fun DashboardScreen(store: Store, onEditBudgets: () -> Unit) {
                     2 -> CashChart(series(true, false), series(false, false), month, bars = true)
                     3 -> BudgetChart(data.categories, out, onEditBudgets)
                     4 -> Donut("Paid", out.groupBy { tx -> data.cards.find { it.id == tx.cardId }?.name ?: "Cash or no card" }.totals())
-                    5 -> Donut("Received", txs.filter { it.isIn }.groupBy { it.note.ifEmpty { "No note" } }.totals())
+                    5 -> Donut("Received", txs.filter { it.isIn }.groupBy { tx -> data.categories.find { it.id == tx.categoryId }?.name ?: "Uncategorised" }.totals())
                     else -> MonthsChart(data.txs, YearMonth.now())
                 }
             }
@@ -111,10 +111,13 @@ private fun Donut(label: String, groups: List<Pair<String, Long>>) {
                 var start = -90f
                 slices.forEachIndexed { i, (_, amount) ->
                     val sweep = 360f * amount / total
-                    val width = if (picked == i) 34.dp.toPx() else 26.dp.toPx()
+                    val width = if (picked == i) 30.dp.toPx() else 22.dp.toPx()
+                    // Round ends reach past the arc by half the stroke, so pull them in
+                    val cap = if (slices.size > 1) Math.toDegrees((width / d).toDouble()).toFloat() + 1.5f else 0f
                     drawArc(
-                        colors[i], start, maxOf(0.5f, sweep - if (slices.size > 1) 2f else 0f) * grow.value, useCenter = false,
-                        topLeft = Offset((size.width - d) / 2, (size.height - d) / 2), size = Size(d, d), style = Stroke(width),
+                        colors[i], start + cap, maxOf(0.1f, sweep - cap * 2) * grow.value, useCenter = false,
+                        topLeft = Offset((size.width - d) / 2, (size.height - d) / 2), size = Size(d, d),
+                        style = Stroke(width, cap = StrokeCap.Round),
                     )
                     start += sweep
                 }
@@ -172,11 +175,17 @@ private fun CashChart(received: List<Long>, spent: List<Long>, month: YearMonth,
                 if (bars) {
                     val w = minOf(slot * 0.38f, 14.dp.toPx())
                     values.forEachIndexed { i, v ->
-                        if (v > 0) drawRoundRect(color, Offset(x(i) + side * w / 2 - w / 2, y(v)), Size(w, size.height - y(v)), CornerRadius(w / 3))
+                        if (v > 0) drawRoundRect(color, Offset(x(i) + side * w / 2 - w / 2, y(v)), Size(w, size.height - y(v)), CornerRadius(w / 2))
                     }
                 } else {
                     val line = Path()
-                    values.forEachIndexed { i, v -> if (i == 0) line.moveTo(x(i), y(v)) else line.lineTo(x(i), y(v)) }
+                    values.forEachIndexed { i, v ->
+                        // Level handles give a smooth curve that never dips below a real value
+                        if (i == 0) line.moveTo(x(i), y(v)) else {
+                            val mid = (x(i - 1) + x(i)) / 2
+                            line.cubicTo(mid, y(values[i - 1]), mid, y(v), x(i), y(v))
+                        }
+                    }
                     val fill = Path().apply { addPath(line); lineTo(x(values.size - 1), size.height); lineTo(x(0), size.height); close() }
                     drawPath(fill, color.copy(alpha = 0.12f))
                     drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -254,7 +263,7 @@ private fun MonthsChart(all: List<Tx>, now: YearMonth) {
                 val alpha = if (i == picked) 1f else 0.45f
                 listOf(received to green, spent to red).forEachIndexed { k, (v, color) ->
                     val h = size.height * v / top
-                    drawRoundRect(color.copy(alpha = alpha), Offset(slot * i + slot * 0.18f + k * (w + 4.dp.toPx()), size.height - h), Size(w, h), CornerRadius(6.dp.toPx()))
+                    drawRoundRect(color.copy(alpha = alpha), Offset(slot * i + slot * 0.18f + k * (w + 4.dp.toPx()), size.height - h), Size(w, h), CornerRadius(w / 2))
                 }
             }
         }
