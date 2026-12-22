@@ -76,9 +76,10 @@ fun CategoryList(store: Store) {
     var adding by remember { mutableStateOf<Boolean?>(null) }
     listOf(false to "Spending", true to "Income").forEach { (isIn, heading) ->
         Section(heading, "Add") { adding = isIn }
-        HorizontalDivider(color = Line)
-        store.data.categories.filter { it.isIn == isIn }.forEach { c ->
-            Entry(c.name, "", if (isIn) "" else c.budget?.let(Money::format) ?: "No budget", icon = c.glyph, onClick = { editing = c })
+        Group {
+            store.data.categories.filter { it.isIn == isIn }.forEach { c ->
+                Entry(c.name, "", if (isIn) "" else c.budget?.let(Money::format) ?: "No budget", icon = c.glyph, onClick = { editing = c })
+            }
         }
     }
     adding?.let { CategoryDialog(store, null, it) { adding = null } }
@@ -106,13 +107,11 @@ fun SettingsScreen(store: Store, page: String, onPage: (String) -> Unit, onClose
     BackHandler { if (page.isEmpty()) onClose() else onPage("") }
 
     Column(Modifier.verticalScroll(rememberScrollState())) {
-        if (page.isEmpty()) Title("Settings", "Done", onClose) else Title(PAGES.first { it.key == page }.title, "Back") { onPage("") }
-        HorizontalDivider(color = Line)
+        if (page.isEmpty()) Title("Settings", onBack = onClose) else Title(PAGES.first { it.key == page }.title, onBack = { onPage("") })
 
         when (page) {
-            "" -> {
-                PAGES.forEach { p -> Setting(p.title, p.detail, p.icon) { onPage(p.key) } }
-                Text("Icons by Microsoft Fluent Emoji and Icons8 (icons8.com)", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(20.dp))
+            "" -> listOf(PAGES.subList(0, 3), PAGES.subList(3, 5), PAGES.subList(5, PAGES.size)).forEach { section ->
+                Group { section.forEach { p -> Setting(p.title, p.detail, p.icon) { onPage(p.key) } } }
             }
 
             "appearance" -> Segmented(
@@ -127,18 +126,17 @@ fun SettingsScreen(store: Store, page: String, onPage: (String) -> Unit, onClose
                     newRule = true
                     if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                HorizontalDivider(color = Line)
                 if (data.rules.isEmpty()) Empty("Rent, subscriptions, salary: recorded for you on the day, with a notification.")
-                data.rules.forEach { r ->
+                if (data.rules.isNotEmpty()) Group { data.rules.forEach { r ->
                     Entry(
                         r.name, (if (r.weekly) "Weekly" else "Monthly") + ", next " + r.next.format(date),
                         (if (r.isIn) "+" else "-") + Money.format(r.amount), if (r.isIn) In else Out,
                         icon = data.categories.find { it.id == r.categoryId }?.glyph ?: "repeat", onClick = { rule = r },
                     )
-                }
+                } }
             }
 
-            "data" -> {
+            "data" -> Group {
                 Setting("Export to CSV", "A spreadsheet of every entry", "chart") { exportCsv.launch("pennymonkey-${LocalDate.now()}.csv") }
                 Setting("Back up", "Everything, in one file. Not encrypted, so keep it somewhere private.", "disk") {
                     backup.launch("pennymonkey-${LocalDate.now()}.json")
@@ -146,7 +144,7 @@ fun SettingsScreen(store: Store, page: String, onPage: (String) -> Unit, onClose
                 Setting("Restore", "Replaces what is on this phone with a backup", "folders") { pick.launch(arrayOf("*/*")) }
             }
 
-            "keypad" -> {
+            "keypad" -> Group {
                 Toggle("Vibrate on key press", "", Prefs.vibrate) { view.tap(); Prefs.setVibrate(context, it) }
                 Toggle("Key sounds", "Follows your phone's volume", Prefs.sound) { view.tap(); Prefs.setSound(context, it) }
             }
@@ -179,7 +177,8 @@ fun SettingsScreen(store: Store, page: String, onPage: (String) -> Unit, onClose
 }
 
 @Composable
-private fun Setting(title: String, detail: String, icon: String, onClick: () -> Unit) = Entry(title, detail, "", icon = icon, onClick = onClick)
+private fun Setting(title: String, detail: String, icon: String, onClick: () -> Unit) =
+    Entry(title, detail, "", icon = icon, chevron = true, onClick = onClick)
 
 @Composable
 private fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolean) -> Unit) {
@@ -190,7 +189,6 @@ private fun Toggle(title: String, detail: String, on: Boolean, onChange: (Boolea
         }
         Switch(on, onCheckedChange = onChange)
     }
-    HorizontalDivider(color = Line)
 }
 
 @Composable
@@ -268,10 +266,12 @@ private fun QuickAccess() {
         else overlay.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${context.packageName}".toUri()))
     }
 
-    Toggle("Shake to add", "Opens the entry sheet over any app. Needs \"Display over other apps\".", shake) { on ->
-        view.tap()
-        if (on) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else { ShakeService.setOn(context, false); shake = false }
+    Group {
+        Toggle("Shake to add", "Opens the entry sheet over any app. Needs \"Display over other apps\".", shake) { on ->
+            view.tap()
+            if (on) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else { ShakeService.setOn(context, false); shake = false }
+        }
     }
     if (shake) {
         Section("How hard to shake")

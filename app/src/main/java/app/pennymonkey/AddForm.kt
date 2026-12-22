@@ -2,7 +2,6 @@ package app.pennymonkey
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -44,7 +43,12 @@ private enum class Step(val question: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = false, onSaved: () -> Unit = {}) {
+fun AddForm(
+    store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = false,
+    // Set by the floating pop-up, which cannot open dialogs and shows the success screen itself
+    onRecorded: ((Long, Boolean, String) -> Unit)? = null,
+    onSaved: () -> Unit = {},
+) {
     val view = LocalView.current
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -69,9 +73,9 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
         if (amount <= 0) return
         val category = data.categories.find { it.id == categoryId && it.isIn == isIn }
         store.addTx(amount, isIn, category?.id, card?.id, note.trim())
-        savedAmount = amount
-        savedIn = isIn
-        savedDetail = listOfNotNull(category?.name, card?.name, note.trim().ifEmpty { null }).joinToString(", ")
+        val detail = listOfNotNull(category?.name, card?.name, note.trim().ifEmpty { null }).joinToString(", ")
+        if (onRecorded != null) onRecorded(amount, isIn, detail)
+        else { savedAmount = amount; savedIn = isIn; savedDetail = detail }
         raw = ""; note = ""; hint = null; categoryId = null; step = Step.AMOUNT
     }
 
@@ -81,7 +85,7 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
         if (data.cards.isEmpty()) record(null) else step = Step.CARD
     }
 
-    BackHandler(step != Step.AMOUNT) { back() }
+    if (onRecorded == null) BackHandler(step != Step.AMOUNT) { back() }
 
     Column(modifier.padding(horizontal = 16.dp)) {
         // Where you are
@@ -105,8 +109,8 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
             modifier = if (fillHeight) Modifier.weight(1f) else Modifier,
             transitionSpec = {
                 val way = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(tween(250, easing = LinearOutSlowInEasing)) { way * it / 4 } + fadeIn(tween(200))) togetherWith
-                    (slideOutHorizontally(tween(180)) { -way * it / 4 } + fadeOut(tween(120)))
+                (slideInHorizontally(tween(250, easing = EaseInOut)) { way * it / 4 } + fadeIn(tween(200, easing = EaseInOut))) togetherWith
+                    (slideOutHorizontally(tween(180, easing = EaseInOut)) { -way * it / 4 } + fadeOut(tween(120, easing = EaseInOut)))
             },
             label = "step",
         ) { shown ->
@@ -164,12 +168,12 @@ fun AddForm(store: Store, modifier: Modifier = Modifier, fillHeight: Boolean = f
                 Step.CATEGORY -> Column(scrolling, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     val options = data.categories.filter { it.isIn == isIn }
                     // Null is the "new category" tile
-                    (options + null).chunked(2).forEach { row ->
+                    (if (onRecorded == null) options + null else options).chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             row.forEach { c ->
                                 Tile(
                                     c?.name ?: "New category", null, Modifier.weight(1f).height(68.dp), selected = c != null && c.id == categoryId,
-                                    leading = { Glyph(c?.glyph ?: "add", 34.dp) },
+                                    leading = { Glyph(c?.glyph ?: "add", 26.dp) },
                                 ) {
                                     if (c == null) { view.tap(); newCategory = true } else chooseCategory(c.id)
                                 }

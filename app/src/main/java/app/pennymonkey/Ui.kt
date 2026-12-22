@@ -1,8 +1,6 @@
 package app.pennymonkey
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import android.app.Activity
@@ -13,7 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,8 +28,8 @@ class Palette(
     val ink: Color, val muted: Color, val credit: Color, val debit: Color,
 )
 
-private val Dark = Palette(true, Color(0xFF1C1C1E), Color(0xFF2C2C2E), Color(0xFF3A3A3C), Color(0xFFF5F5F7), Color(0xFFA1A1A6), Color(0xFF30D158), Color(0xFFFF6961))
-private val Light = Palette(false, Color(0xFFFFFFFF), Color(0xFFECECF1), Color(0xFFDEDEE3), Color(0xFF1D1D1F), Color(0xFF62626A), Color(0xFF1D7A35), Color(0xFFC4001A))
+private val Dark = Palette(true, Color(0xFF0E0E10), Color(0xFF19191C), Color(0xFF2E2E33), Color(0xFFF5F5F7), Color(0xFFA1A1A6), Color(0xFF30D158), Color(0xFFFF6961))
+private val Light = Palette(false, Color(0xFFF0F0F2), Color(0xFFFFFFFF), Color(0xFFDFDFE4), Color(0xFF1D1D1F), Color(0xFF62626A), Color(0xFF1D7A35), Color(0xFFC4001A))
 private val LocalPalette = staticCompositionLocalOf { Dark }
 
 val Bg: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.bg
@@ -41,7 +39,7 @@ val Ink: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.ink
 val Muted: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.muted
 val In: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.credit
 val Out: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.debit
-val Corner = RoundedCornerShape(16.dp)
+val Corner = Squircle(18.dp)
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
@@ -74,7 +72,7 @@ fun View.tap() { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
 fun View.confirm() { performHapticFeedback(HapticFeedbackConstants.CONFIRM) }
 fun View.reject() { performHapticFeedback(HapticFeedbackConstants.REJECT) }
 
-class Chrome(val settings: () -> Unit, val menu: () -> Unit)
+class Chrome(val menu: () -> Unit)
 
 /** Set on the main screens only; sheets and dialogs get a plain title. */
 val LocalChrome = compositionLocalOf<Chrome?> { null }
@@ -88,32 +86,30 @@ fun Chip(text: String, on: Boolean, leading: (@Composable () -> Unit)? = null, o
         onClick = { view.tap(); onClick() },
         label = { Text(text) },
         leadingIcon = leading,
-        shape = RoundedCornerShape(12.dp),
+        shape = CircleShape,
         border = BorderStroke(1.dp, if (on) Ink else Line),
-        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Bg, labelColor = Ink),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Raised, selectedContainerColor = Ink, labelColor = Ink, selectedLabelColor = Bg,
+            iconColor = Ink, selectedLeadingIconColor = Bg,
+        ),
     )
 }
 
 @Composable
-fun Title(text: String, action: String? = null, onAction: () -> Unit = {}) {
+fun Title(text: String, action: String? = null, onBack: (() -> Unit)? = null, onAction: () -> Unit = {}) {
     val view = LocalView.current
     val chrome = LocalChrome.current
+    val leading = onBack ?: chrome?.menu
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = if (chrome == null) 20.dp else 8.dp),
+        Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = if (leading == null) 20.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (chrome != null) IconButton(onClick = { view.tap(); chrome.settings() }, modifier = Modifier.semantics { contentDescription = "Settings" }) {
-            Glyph("gear", 28.dp)
-        }
-        Text(text, fontSize = 22.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = if (chrome == null) 0.dp else 4.dp))
+        if (leading != null) IconButton(
+            onClick = { view.tap(); leading() },
+            modifier = Modifier.semantics { contentDescription = if (onBack != null) "Back" else "Menu" },
+        ) { Glyph(if (onBack != null) "back" else "menu", 26.dp) }
+        Text(text, fontSize = 22.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = if (leading == null) 0.dp else 4.dp))
         if (action != null) TextButton(onClick = { view.tap(); onAction() }) { Text(action) }
-        // Three bars: the one mark everyone already reads as a menu
-        if (chrome != null) IconButton(onClick = { view.tap(); chrome.menu() }, modifier = Modifier.semantics { contentDescription = "Menu" }) {
-            val ink = Ink
-            Canvas(Modifier.size(22.dp)) {
-                for (i in 1..3) drawLine(ink, Offset(0f, size.height * i / 4), Offset(size.width, size.height * i / 4), 2.5.dp.toPx(), StrokeCap.Round)
-            }
-        }
     }
 }
 
@@ -127,40 +123,41 @@ fun Section(text: String, action: String? = null, onAction: () -> Unit = {}) {
     }
 }
 
-/** One ruled row: title and detail on the left, a figure on the right. */
+/** A row inside a [Group]: icon, title and detail, then a figure or a chevron. */
 @Composable
-fun Entry(title: String, detail: String, figure: String, tone: Color = Ink, icon: String? = null, onClick: () -> Unit, below: @Composable () -> Unit = {}) {
+fun Entry(
+    title: String, detail: String, figure: String, tone: Color = Ink, icon: String? = null, chevron: Boolean = false,
+    onClick: () -> Unit, below: @Composable () -> Unit = {},
+) {
     val view = LocalView.current
-    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { view.tap(); onClick() }) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) Glyph(icon, 32.dp, Modifier.padding(end = 14.dp))
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(title, fontSize = 16.sp)
-                    if (detail.isNotEmpty()) Text(detail, fontSize = 13.sp, color = Muted)
-                }
-                Text(figure, fontSize = 16.sp, color = tone)
+    Column(
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { view.tap(); onClick() }.padding(horizontal = 18.dp, vertical = 14.dp),
+    ) {
+        Row(Modifier.heightIn(min = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Glyph(icon, 24.dp, Modifier.padding(end = 16.dp))
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, fontSize = 16.sp)
+                if (detail.isNotEmpty()) Text(detail, fontSize = 13.sp, color = Muted)
             }
-            below()
+            Text(figure, fontSize = 16.sp, color = tone)
+            if (chevron) Glyph("next", 20.dp, tint = Muted)
         }
-        HorizontalDivider(color = Line)
+        below()
     }
 }
 
-/** Figures side by side in one ruled block. */
+/** Figures side by side, each in its own panel. */
 @Composable
 fun Figures(vararg figures: Triple<String, String, Color>) {
-    HorizontalDivider(color = Line)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        figures.forEachIndexed { i, (label, value, tone) ->
-            if (i > 0) VerticalDivider(color = Line)
-            Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        figures.forEach { (label, value, tone) ->
+            val shape = Squircle(20.dp)
+            Column(Modifier.weight(1f).fillMaxHeight().background(Raised, shape).border(1.dp, Line, shape).padding(14.dp)) {
                 Text(label, fontSize = 12.sp, color = Muted)
-                Text(value, fontSize = 18.sp, color = tone)
+                Text(value, fontSize = 17.sp, color = tone)
             }
         }
     }
-    HorizontalDivider(color = Line)
 }
 
 /** Two or three options in one track. */
@@ -171,7 +168,7 @@ fun Segmented(options: List<Pair<String, String>>, value: String, modifier: Modi
         options.forEach { (key, label) ->
             Box(
                 Modifier.weight(1f).heightIn(min = 40.dp)
-                    .background(if (key == value) Bg else Color.Transparent, RoundedCornerShape(12.dp))
+                    .background(if (key == value) Bg else Color.Transparent, Squircle(14.dp))
                     .clickable(role = Role.Tab) { view.tap(); onChange(key) },
                 contentAlignment = Alignment.Center,
             ) { Text(label, fontSize = 14.sp, color = if (key == value) Ink else Muted) }

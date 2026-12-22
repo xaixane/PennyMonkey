@@ -1,12 +1,15 @@
 package app.pennymonkey
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.sp
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.LayoutDirection
 import kotlinx.coroutines.launch
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -21,8 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 private val TABS = listOf(
-    "Dashboard" to R.drawable.i_chart, "Activity" to R.drawable.i_activity, "Add" to R.drawable.i_add,
-    "Cards" to R.drawable.i_card, "Categories" to R.drawable.i_folders,
+    "Dashboard" to R.drawable.s_chart, "Activity" to R.drawable.s_activity, "Add" to R.drawable.s_add,
+    "Cards" to R.drawable.s_card, "Categories" to R.drawable.s_folders,
 )
 
 class MainActivity : ComponentActivity() {
@@ -43,7 +46,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** The five tabs, the gear and the side menu. Settings covers the tabs while it is open. */
+/** The five tabs and the side menu. Settings covers the tabs while it is open. */
 @Composable
 private fun Home(store: Store) {
     var tab by rememberSaveable { mutableIntStateOf(2) }
@@ -51,7 +54,7 @@ private fun Home(store: Store) {
     var settings by rememberSaveable { mutableStateOf<String?>(null) }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val chrome = remember { Chrome(settings = { settings = "" }, menu = { scope.launch { drawer.open() } }) }
+    val chrome = remember { Chrome(menu = { scope.launch { drawer.open() } }) }
 
     fun go(toTab: Int?, page: String? = null) {
         if (toTab != null) tab = toTab
@@ -60,47 +63,40 @@ private fun Home(store: Store) {
     }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
 
-    // The drawer opens from the right, under its button; flipping the direction is how Material allows it
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        ModalNavigationDrawer(
-            drawerState = drawer,
-            gesturesEnabled = drawer.isOpen,
-            drawerContent = {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    ModalDrawerSheet(drawerContainerColor = Bg, modifier = Modifier.width(300.dp)) {
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
-                            Title("PennyMonkey")
-                            TABS.forEachIndexed { i, (label, icon) -> MenuRow(label, icon) { go(i) } }
-                            HorizontalDivider(color = Line)
-                            PAGES.filter { it.key != "categories" }.forEach { p ->
-                                MenuRow(p.title, ICONS.getValue(p.icon)) { go(null, p.key) }
-                            }
-                        }
-                    }
+    ModalNavigationDrawer(
+        drawerState = drawer,
+        // Swiping is left to the dashboard pages until the menu is open
+        gesturesEnabled = drawer.isOpen,
+        drawerContent = {
+            ModalDrawerSheet(
+                drawerContainerColor = Bg, drawerShape = RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp), modifier = Modifier.width(300.dp),
+            ) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Title("PennyMonkey")
+                    Group { TABS.forEachIndexed { i, (label, icon) -> MenuRow(label, icon) { go(i) } } }
+                    Group { MenuRow("Settings", R.drawable.s_gear) { go(null, "") } }
                 }
-            },
-        ) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Scaffold(
-                    bottomBar = { if (settings == null) GooBar(TABS, tab) { tab = it } },
-                ) { padding ->
-                    Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-                        val page = settings
-                        if (page != null) SettingsScreen(store, page, { settings = it }, { settings = null })
-                        else CompositionLocalProvider(LocalChrome provides chrome) {
-                            when (tab) {
-                                0 -> DashboardScreen(store) { tab = 4 }
-                                1 -> ActivityScreen(store)
-                                2 -> Column(Modifier.fillMaxSize()) {
-                                    Title("Add Money")
-                                    AddForm(store, Modifier.weight(1f).padding(bottom = 8.dp), fillHeight = true)
-                                }
-                                3 -> CardsScreen(store)
-                                else -> Column(Modifier.verticalScroll(rememberScrollState())) {
-                                    Title("Categories")
-                                    CategoryList(store)
-                                }
-                            }
+            }
+        },
+    ) {
+        Scaffold(
+            bottomBar = { if (settings == null) GooBar(TABS, tab) { tab = it } },
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+                val page = settings
+                if (page != null) SettingsScreen(store, page, { settings = it }, { settings = null })
+                else CompositionLocalProvider(LocalChrome provides chrome) {
+                    when (tab) {
+                        0 -> DashboardScreen(store) { tab = 4 }
+                        1 -> ActivityScreen(store)
+                        2 -> Column(Modifier.fillMaxSize()) {
+                            Title("Add Money")
+                            AddForm(store, Modifier.weight(1f).padding(bottom = 8.dp), fillHeight = true)
+                        }
+                        3 -> CardsScreen(store)
+                        else -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                            Title("Categories")
+                            CategoryList(store)
                         }
                     }
                 }
@@ -110,9 +106,13 @@ private fun Home(store: Store) {
 }
 
 @Composable
-private fun MenuRow(label: String, icon: Int, onClick: () -> Unit) = NavigationDrawerItem(
-    label = { Text(label) },
-    icon = { Image(painterResource(icon), null, Modifier.size(28.dp)) },
-    selected = false,
-    onClick = onClick,
-)
+private fun MenuRow(label: String, icon: Int, onClick: () -> Unit) {
+    val view = LocalView.current
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button) { view.tap(); onClick() }.padding(horizontal = 18.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), null, Modifier.padding(end = 16.dp).size(24.dp), tint = Ink)
+        Text(label, fontSize = 16.sp)
+    }
+}

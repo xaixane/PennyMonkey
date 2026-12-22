@@ -66,14 +66,14 @@ fun ActivityScreen(store: Store) {
                 val found = category(tx)
                 val name = found?.name ?: if (tx.isIn) "Money in" else "Uncategorised"
                 val card = data.cards.find { it.id == tx.cardId }?.name
-                Entry(
+                Group { Entry(
                     title = tx.note.ifEmpty { name },
                     detail = listOfNotNull(name.takeIf { tx.note.isNotEmpty() }, card, tx.time().format(dateTime)).joinToString(", "),
                     figure = (if (tx.isIn) "+" else "-") + Money.format(tx.amount),
                     tone = if (tx.isIn) In else Out,
                     icon = found?.glyph ?: "other",
                     onClick = { editing = tx },
-                )
+                ) }
             }
         }
     }

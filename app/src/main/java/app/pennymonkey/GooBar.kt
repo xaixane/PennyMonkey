@@ -1,8 +1,7 @@
 package app.pennymonkey
 
-import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.material3.Icon
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -33,8 +32,8 @@ import kotlin.math.min
 fun GooBar(items: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Unit) {
     val view = LocalView.current
     val at = remember { Animatable(selected.toFloat()) }
-    // A spring starts moving at full speed, so the dip leaves with the tap
-    LaunchedEffect(selected) { at.animateTo(selected.toFloat(), spring(dampingRatio = 0.78f, stiffness = 700f)) }
+    // Short and eased at both ends, so it still answers the tap at once
+    LaunchedEffect(selected) { at.animateTo(selected.toFloat(), tween(240, easing = EaseInOut)) }
     val face = Raised
     val glow = Ink
 
@@ -84,7 +83,7 @@ fun GooBar(items: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Uni
             items.forEachIndexed { i, (label, icon) ->
                 val on = i == selected
                 // The chosen icon settles down into the cradle
-                val lift by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 500f), label = "lift")
+                val lift by animateFloatAsState(if (on) 1f else 0f, tween(200, easing = EaseInOut), label = "lift")
                 Column(
                     Modifier.weight(1f).fillMaxHeight().semantics { this.selected = on }
                         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Tab) { view.tap(); onSelect(i) }
@@ -92,10 +91,8 @@ fun GooBar(items: List<Pair<String, Int>>, selected: Int, onSelect: (Int) -> Uni
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                 ) {
-                    Image(
-                        painterResource(icon), null,
-                        colorFilter = if (on) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }),
-                        alpha = if (on) 1f else 0.6f,
+                    Icon(
+                        painterResource(icon), null, tint = if (on) Ink else Muted,
                         modifier = Modifier.size(26.dp).graphicsLayer { translationY = lift * 3.dp.toPx(); scaleX = 1f + lift * 0.14f; scaleY = 1f + lift * 0.14f },
                     )
                     Text(label, fontSize = 10.sp, color = if (on) Ink else Muted, maxLines = 1)

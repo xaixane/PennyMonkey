@@ -29,36 +29,36 @@ private const val CONFIRM_MS = 2200L
 
 /** Full screen: the tick draws itself while cash rains in or flies away. A tap skips it. */
 @Composable
-fun SavedScreen(amount: Long, isIn: Boolean, detail: String, onDone: () -> Unit) {
+fun SavedScreen(amount: Long, isIn: Boolean, detail: String, onDone: () -> Unit) = Dialog(
+    onDismissRequest = onDone,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+) { SavedContent(amount, isIn, detail, onDone) }
+
+@Composable
+fun SavedContent(amount: Long, isIn: Boolean, detail: String, onDone: () -> Unit) {
     val done by rememberUpdatedState(onDone)
-    // Loaded up front so they are ready when the spinner ends
     val tick by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.anim_tick))
 
-    Dialog(
-        onDismissRequest = { done() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    val view = LocalView.current
+    LaunchedEffect(Unit) {
+        delay(TICK_MS)
+        view.confirm()
+        delay(CONFIRM_MS)
+        done()
+    }
+    Box(
+        Modifier.fillMaxSize().background(Bg)
+            .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { done() }
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        contentAlignment = Alignment.Center,
     ) {
-        val view = LocalView.current
-        LaunchedEffect(Unit) {
-            delay(TICK_MS)
-            view.confirm()
-            delay(CONFIRM_MS)
-            done()
-        }
-        Box(
-            Modifier.fillMaxSize().background(Bg)
-                .clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = "Close") { done() }
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            contentAlignment = Alignment.Center,
-        ) {
-            val ticked by animateLottieCompositionAsState(tick)
-            MoneyShower(isIn)
-            // Nothing behind the tick or the figures, so the money stays visible
-            Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                LottieAnimation(tick, { ticked }, Modifier.size(180.dp))
-                Text((if (isIn) "+" else "-") + Money.format(amount), fontSize = 44.sp, textAlign = TextAlign.Center)
-                Text(detail, fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
-            }
+        val ticked by animateLottieCompositionAsState(tick)
+        MoneyShower(isIn)
+        // Nothing behind the tick or the figures, so the money stays visible
+        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            LottieAnimation(tick, { ticked }, Modifier.size(180.dp))
+            Text((if (isIn) "+" else "-") + Money.format(amount), fontSize = 44.sp, textAlign = TextAlign.Center)
+            Text(detail, fontSize = 14.sp, color = Muted, textAlign = TextAlign.Center)
         }
     }
 }

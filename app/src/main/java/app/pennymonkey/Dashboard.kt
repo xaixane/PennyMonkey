@@ -1,5 +1,6 @@
 package app.pennymonkey
 
+import androidx.compose.foundation.border
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -21,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -65,10 +65,13 @@ fun DashboardScreen(store: Store, onEditBudgets: () -> Unit) {
             TextButton({ view.tap(); back-- }, enabled = back > 0) { Text("Next") }
         }
         LazyRow(state = strip, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            itemsIndexed(VIEWS) { i, name -> Chip(name, pager.currentPage == i, leading = { Glyph(VIEW_ICONS[i], 20.dp) }) { scope.launch { pager.animateScrollToPage(i) } } }
+            itemsIndexed(VIEWS) { i, name -> Chip(name, pager.currentPage == i, leading = { Glyph(VIEW_ICONS[i], 20.dp) }) { scope.launch { pager.animateScrollToPage(i, animationSpec = tween(300, easing = EaseInOut)) } } }
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
-            Box(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Box(
+                Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)
+                    .background(Raised, Squircle(28.dp)).border(1.dp, Line, Squircle(28.dp)).padding(18.dp),
+            ) {
                 val out = txs.filter { !it.isIn }
                 val days = if (back == 0) LocalDate.now().dayOfMonth else month.lengthOfMonth()
                 fun series(isIn: Boolean, total: Boolean) =
@@ -89,9 +92,9 @@ fun DashboardScreen(store: Store, onEditBudgets: () -> Unit) {
 
 private fun Map<String, List<Tx>>.totals() = map { (name, list) -> name to list.sumOf { it.amount } }
 
-/** Ink, then the card metals: enough to tell slices apart without bringing in bright hues. */
+/** Steps of ink: enough to tell slices apart without any colour. */
 @Composable
-private fun sliceColors() = listOf(Ink, Color(0xFFC9A47A), Color(0xFF7E9E8A), Color(0xFF8C6F52), Color(0xFF9A9AA4), Color(0xFF55555E))
+private fun sliceColors() = listOf(1f, 0.72f, 0.52f, 0.38f, 0.27f, 0.18f).map { Ink.copy(alpha = it) }
 
 @Composable
 private fun Donut(label: String, icon: (String) -> String, groups: List<Pair<String, Long>>) {
@@ -101,7 +104,7 @@ private fun Donut(label: String, icon: (String) -> String, groups: List<Pair<Str
     val colors = sliceColors()
     var picked by remember(slices) { mutableStateOf<Int?>(null) }
     val grow = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { grow.animateTo(1f, tween(700)) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, tween(500, easing = EaseInOut)) }
     val shown = picked?.let(slices::getOrNull)
 
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -217,7 +220,7 @@ private fun BudgetChart(categories: List<Category>, out: List<Tx>, onEdit: () ->
             val budget = c.budget ?: 1L
             val over = used > budget
             val color = if (over) Out else Ink
-            val track = Raised
+            val track = Line
             Column(Modifier.weight(1f, fill = false).padding(vertical = 4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Glyph(c.glyph, 22.dp, Modifier.padding(end = 8.dp))
